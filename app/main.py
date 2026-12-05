@@ -76,8 +76,6 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-from app.threat_intel.routes import router as threat_intel_router
-app.include_router(threat_intel_router)
 
 
 @app.middleware("http")
@@ -256,6 +254,10 @@ async def require_api_key(authorization: str | None = Header(default=None)) -> s
     if matched_tenant is None:
         raise HTTPException(status_code=401, detail="Valid bearer token required")
     return matched_tenant
+
+
+from app.threat_intel.routes import router as threat_intel_router
+app.include_router(threat_intel_router, dependencies=[Depends(require_api_key)])
 
 @app.get("/health/live", tags=["health"])
 def liveness():
