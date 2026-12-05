@@ -205,6 +205,31 @@ Cognis is an evaluation tool—not a sandbox that can safely execute arbitrary u
 
 For design and trust boundaries, see [architecture](docs/architecture.md) and [tool-call policy evaluation](docs/tool-call-policy-evaluation.md).
 
+## Free dependency threat intelligence
+
+Cognis provides a keyless dependency scan using three public sources:
+
+- [OSV.dev](https://google.github.io/osv.dev/api/) batch queries identify package-version vulnerabilities.
+- [CISA Known Exploited Vulnerabilities](https://www.cisa.gov/known-exploited-vulnerabilities-catalog) enriches CVEs known to be exploited in the wild. Its catalogue is cached in-process for one hour.
+- [FIRST EPSS](https://www.first.org/epss/) adds exploitation-probability scores where available. EPSS outages do not discard OSV/KEV findings.
+
+No API key or paid inference is required. Provider availability, quotas, attribution, and terms can change; review provider terms before commercial deployment. Results are advisory and do not replace lockfile scanning, patch validation, or a security review.
+
+### Scan dependencies
+
+Send an authenticated request to `POST /threat-intel/scan`:
+
+```json
+{
+  "dependencies": [
+    {"name": "requests", "ecosystem": "PyPI", "version": "2.19.0"},
+    {"name": "lodash", "ecosystem": "npm", "version": "4.17.20"}
+  ]
+}
+```
+
+Supported ecosystems: PyPI, npm, Go, Maven, NuGet, RubyGems, crates.io, Packagist, and Hex. Requests are limited to 100 dependencies. The response includes OSV findings, CISA KEV matches, EPSS scores, and fixed versions when OSV supplies them.
+
 ## Development workflow
 
 ```powershell
