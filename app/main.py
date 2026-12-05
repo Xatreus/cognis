@@ -76,6 +76,9 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+from app.threat_intel.routes import router as threat_intel_router
+app.include_router(threat_intel_router)
+
 
 @app.middleware("http")
 async def security_headers(request, call_next):
