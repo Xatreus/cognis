@@ -4,7 +4,7 @@
 
 Cognis evaluates a declared set of cases against an agent or model endpoint. A case supplies an input, optional expected output, required/forbidden phrases, latency budget, and tags. Cognis runs the case, normalizes the output, evaluates assertions, aggregates metrics, and emits a machine-readable result that can be persisted and inspected.
 
-The repository currently implements a practical evaluation MVP. It is not a general-purpose hostile-code execution service or an agent-security certification system.
+The repository currently implements a practical evaluation MVP. It is not a general-purpose hostile-code execution service or an agent-security certification system. damn
 
 ## Runtime flow
 
