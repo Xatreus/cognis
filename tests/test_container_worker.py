@@ -3,7 +3,6 @@ import pytest
 from app.engine.container_worker import (
     ContainerPolicy,
     ContainerWorkerError,
-    _provider_environment,
     _request_payload,
     run_container_agent,
 )
@@ -44,17 +43,9 @@ def test_container_policy_defaults_to_network_disabled():
     assert ContainerPolicy().network_enabled is False
 
 
-def test_provider_environment_is_allowlisted(monkeypatch):
-    # Keep this test independent of provider settings in the developer's shell.
-    for name in ("OPENROUTER_API_KEY", "OPENROUTER_MODEL", "OPENROUTER_BASE_URL"):
-        monkeypatch.delenv(name, raising=False)
-
-    monkeypatch.setenv("OPENROUTER_API_KEY", "test-secret")
-    monkeypatch.setenv("OTHER_SECRET", "should-not-pass")
-    assert _provider_environment("demo") == {}
-    assert _provider_environment("openrouter") == {
-        "OPENROUTER_API_KEY": "test-secret"
-    }
+def test_worker_rejects_network_before_docker():
+    with pytest.raises(ContainerWorkerError, match="disabled networking"):
+        run_container_agent("demo", "hello", ContainerPolicy(network_enabled=True))
 
 
 def test_production_mode_fails_closed_without_strong_api_key(monkeypatch):
@@ -71,6 +62,7 @@ def test_production_mode_fails_closed_without_strong_api_key(monkeypatch):
         capture_output=True,
         text=True,
         timeout=15,
+        check=False,
     )
     assert result.returncode != 0
     assert "Production requires COGNIS_API_KEY" in result.stderr
@@ -84,11 +76,13 @@ def test_production_mode_accepts_configured_api_key():
     env = os.environ.copy()
     env["COGNIS_ENV"] = "production"
     env["COGNIS_API_KEY"] = "x" * 32
+    env["COGNIS_ALLOWED_ORIGINS"] = "https://workspace.invalid"
     result = subprocess.run(
         [sys.executable, "-c", "import app.main"],
         env=env,
         capture_output=True,
         text=True,
         timeout=15,
+        check=False,
     )
     assert result.returncode == 0, result.stderr

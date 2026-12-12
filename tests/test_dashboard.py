@@ -3,24 +3,13 @@ from fastapi.testclient import TestClient
 from app.main import app
 
 
-def test_dashboard_page_and_assets_are_served():
+def test_dashboard_modules_and_csp():
     client = TestClient(app)
     page = client.get("/dashboard")
-    assert page.status_code == 200
-    assert "Cognis" in page.text
-    assert '/static/dashboard.css' in page.text
-    assert '/static/dashboard.js' in page.text
-
-    css = client.get("/static/dashboard.css")
-    js = client.get("/static/dashboard.js")
-    assert css.status_code == 200
-    assert "--mint" in css.text
-    assert js.status_code == 200
-    assert "/evaluations/history" in js.text
-    assert "/evaluations" in js.text
-
-
-def test_dashboard_response_has_browser_security_headers():
-    response = TestClient(app).get("/dashboard")
-    assert response.headers["x-content-type-options"] == "nosniff"
-    assert "script-src 'self'" in response.headers["content-security-policy"]
+    assert page.status_code == 200 and 'type="module"' in page.text
+    for asset in ["dashboard.css", "dashboard.js", "assessments.js", "explore.js", "ui.js"]:
+        response = client.get("/static/" + asset)
+        assert response.status_code == 200
+        assert "innerHTML" not in response.text
+    assert "script-src 'self'" in page.headers["content-security-policy"]
+    assert page.headers["x-content-type-options"] == "nosniff"

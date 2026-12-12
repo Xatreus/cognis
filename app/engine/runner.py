@@ -1,4 +1,5 @@
 """Agent execution adapter with sync/async support and per-case timing."""
+
 import asyncio
 import inspect
 import json
@@ -42,7 +43,9 @@ def _select_callable(agent: Any):
     )
 
 
-async def run_agent(agent: Any, input_data: Any, timeout_seconds: float = 30.0) -> tuple[Any, float]:
+async def run_agent(
+    agent: Any, input_data: Any, timeout_seconds: float = 30.0
+) -> tuple[Any, float]:
     """Run an agent with a timeout and return (raw output, elapsed milliseconds).
 
     Synchronous functions execute in a worker thread. A timeout stops waiting for
@@ -64,7 +67,7 @@ async def run_agent(agent: Any, input_data: Any, timeout_seconds: float = 30.0) 
 
     try:
         output = await asyncio.wait_for(invoke(), timeout=timeout_seconds)
-    except asyncio.TimeoutError as exc:
+    except TimeoutError as exc:
         raise AgentExecutionError(f"Agent exceeded {timeout_seconds:.3f}s timeout.") from exc
     except AgentExecutionError:
         raise

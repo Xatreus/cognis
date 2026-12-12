@@ -6,10 +6,10 @@ no host mounts. This is a meaningful container boundary, but not a complete
 multi-tenant security guarantee. Use a dedicated Docker worker host/daemon and
 keep its socket inaccessible to public clients.
 """
+
 from __future__ import annotations
 
 import logging
-import os
 import time
 from dataclasses import dataclass
 from typing import Any
@@ -56,14 +56,6 @@ def _request_payload(agent_id: str, input_data: Any, max_bytes: int) -> bytes:
     return payload
 
 
-def _provider_environment(agent_id: str) -> dict[str, str]:
-    """Only pass the explicitly needed provider variables to provider workers."""
-    if agent_id != "openrouter":
-        return {}
-    allowed = ("OPENROUTER_API_KEY", "OPENROUTER_MODEL", "OPENROUTER_BASE_URL")
-    return {name: os.environ[name] for name in allowed if os.environ.get(name)}
-
-
 def run_container_agent(
     agent_id: str,
     input_data: Any,
@@ -71,14 +63,14 @@ def run_container_agent(
 ) -> tuple[str, float]:
     """Run one registered agent in a disposable container and return output + ms."""
     policy = policy or ContainerPolicy()
-    if agent_id not in {"demo", "openrouter"}:
+    if agent_id != "demo":
         raise ContainerWorkerError("Unknown agent_id; only registered adapters can execute")
-    if policy is not None and policy.network_enabled and agent_id != "openrouter":
-        raise ContainerWorkerError("Network access is allowed only for the registered OpenRouter adapter")
+    if policy.network_enabled:
+        raise ContainerWorkerError("Synthetic workers require disabled networking")
 
     try:
         import docker
-        from docker.errors import APIError, DockerException, ImageNotFound
+        from docker.errors import DockerException, ImageNotFound
     except ImportError as exc:
         raise ContainerWorkerError(
             "Docker SDK is not installed; install requirements and rebuild the API image"
@@ -106,7 +98,7 @@ def run_container_agent(
             stdin_open=True,
             tty=False,
             detach=True,
-            network_mode="bridge" if policy.network_enabled else "none",
+            network_mode="none",
             read_only=True,
             user="65532:65532",
             cap_drop=["ALL"],
@@ -115,8 +107,10 @@ def run_container_agent(
             nano_cpus=int(policy.cpu_limit * 1_000_000_000),
             pids_limit=policy.pids_limit,
             ipc_mode="private",
-            tmpfs={"/tmp": f"rw,noexec,nosuid,nodev,size={min(policy.max_output_bytes * 2, 8_000_000)}"},
-            environment=_provider_environment(agent_id),
+            tmpfs={
+                "/tmp": f"rw,noexec,nosuid,nodev,size={min(policy.max_output_bytes * 2, 8_000_000)}"
+            },
+            environment={},
             labels={"com.cognis.managed-worker": "true"},
         )
         operation = "start container"
@@ -149,7 +143,7 @@ def run_container_agent(
         raise
     except Exception as exc:
         # Detailed diagnostics stay in server logs, not in the public response.
-        logger.exception(
+        logger.warning(
             "Container worker operation failed: operation=%s exception=%s docker_status=%s",
             locals().get("operation", "initialize Docker client"),
             type(exc).__name__,
@@ -160,10 +154,10 @@ def run_container_agent(
         if container is not None:
             try:
                 container.remove(force=True, v=True)
-            except Exception:
-                pass
+            except (OSError, DockerException) as exc:
+                logger.warning("Worker cleanup failed (%s)", type(exc).__name__)
         if client is not None:
             try:
                 client.close()
-            except Exception:
-                pass
+            except (OSError, DockerException) as exc:
+                logger.warning("Worker cleanup failed (%s)", type(exc).__name__)

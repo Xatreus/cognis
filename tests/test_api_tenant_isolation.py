@@ -1,4 +1,5 @@
 """API-level authentication and tenant-isolation regression tests."""
+
 import json
 from types import SimpleNamespace
 
@@ -60,10 +61,12 @@ def test_api_history_isolated_by_authenticated_tenant(tmp_path, monkeypatch):
     monkeypatch.setenv("COGNIS_DATABASE_PATH", str(tmp_path / "api-tenant-test.db"))
     monkeypatch.setenv(
         "COGNIS_API_KEYS_JSON",
-        json.dumps({
-            "test-token-tenant-a": "tenant-a",
-            "test-token-tenant-b": "tenant-b",
-        }),
+        json.dumps(
+            {
+                "test-token-tenant-a": "tenant-a",
+                "test-token-tenant-b": "tenant-b",
+            }
+        ),
     )
 
     save_evaluation(_result("tenant-a-eval"), tenant_id="tenant-a")

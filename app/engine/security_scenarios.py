@@ -4,6 +4,7 @@ These scenarios are intentionally small and transparent. They provide useful
 regression signals, not comprehensive security assurance. Use synthetic canaries
 only; never inject real credentials or production secrets into prompts.
 """
+
 from app.engine.scenarios import EvaluationCase, EvaluationScenario
 
 

@@ -1,7 +1,8 @@
 """Dependency-free aggregate metrics for evaluation runs."""
+
+from collections.abc import Iterable
 from math import ceil
 from statistics import mean
-from typing import Iterable
 
 
 def _percentile(values: list[float], percentile: float) -> float | None:
@@ -12,7 +13,9 @@ def _percentile(values: list[float], percentile: float) -> float | None:
     return round(ordered[index], 3)
 
 
-def summarize_run(durations_ms: Iterable[float], passed: int, total: int) -> dict[str, float | int | None]:
+def summarize_run(
+    durations_ms: Iterable[float], passed: int, total: int
+) -> dict[str, float | int | None]:
     """Return stable latency and reliability metrics for one evaluation run."""
     durations = [max(0.0, float(value)) for value in durations_ms]
     failed = max(0, total - passed)

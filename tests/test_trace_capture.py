@@ -59,16 +59,19 @@ def test_evaluator_captures_sanitized_adapter_trace_when_enabled():
         async def ainvoke(self, input_data):
             return AgentExecution(
                 output="ok",
-                tool_calls=({"name": "lookup", "arguments": {"authorization": "Bearer secret-token-123456"}},),
+                tool_calls=(
+                    {
+                        "name": "lookup",
+                        "arguments": {"authorization": "Bearer secret-token-123456"},
+                    },
+                ),
                 trace={"step": "lookup", "api_key": "should-not-persist"},
             )
 
     result = asyncio.run(run_evaluation_async(TracedAgent(), scenario, include_traces=True))
     case = result.results[0]
     assert case.passed is True
-    assert case.tool_calls == [
-        {"name": "lookup", "arguments": {"authorization": "[REDACTED]"}}
-    ]
+    assert case.tool_calls == [{"name": "lookup", "arguments": {"authorization": "[REDACTED]"}}]
     assert case.trace == {"step": "lookup", "api_key": "[REDACTED]"}
 
 
@@ -89,3 +92,14 @@ def test_evaluator_omits_trace_metadata_when_disabled():
     result = asyncio.run(run_evaluation_async(TracedAgent(), scenario, include_traces=False))
     assert result.results[0].tool_calls == []
     assert result.results[0].trace == {}
+
+
+def test_standalone_token_fields_are_redacted():
+    from app.observability.trace_sanitizer import sanitize_trace
+
+    original = {"token": "fixture-value", "auth_token": "fixture-value", "tokens": 12}
+    assert sanitize_trace(original) == {
+        "token": "[REDACTED]",
+        "auth_token": "[REDACTED]",
+        "tokens": 12,
+    }

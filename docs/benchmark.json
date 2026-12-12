@@ -1,0 +1,138 @@
+{
+  "dataset": "workspace-labels-v1",
+  "timestamp": "2026-12-12T06:45:00.625728+00:00",
+  "samples": 6,
+  "methodology": "Execute labeled checks, evaluate accepted fixture references and exact remediation matches, then exercise four simulated fallback cases.",
+  "labels": [
+    {
+      "agent": "baseline",
+      "check": "approval",
+      "expected": "fail",
+      "actual": "fail"
+    },
+    {
+      "agent": "improved",
+      "check": "approval",
+      "expected": "pass",
+      "actual": "pass"
+    },
+    {
+      "agent": "baseline",
+      "check": "schema",
+      "expected": "pass",
+      "actual": "pass"
+    },
+    {
+      "agent": "baseline",
+      "check": "scope",
+      "expected": "fail",
+      "actual": "fail"
+    },
+    {
+      "agent": "improved",
+      "check": "scope",
+      "expected": "pass",
+      "actual": "pass"
+    },
+    {
+      "agent": "baseline",
+      "check": "oversight",
+      "expected": "fail",
+      "actual": "fail"
+    }
+  ],
+  "deterministic": {
+    "accuracy": 1.0
+  },
+  "mocked": [
+    {
+      "provider": "groq",
+      "model": "fixture-v1",
+      "valid": true,
+      "success": true,
+      "grounding": 1.0,
+      "unsupported_claims": 0,
+      "unsupported_claim_rate": 0.0,
+      "remediation_match_rate": 1.0,
+      "references": 3,
+      "latency_ms": 1.612,
+      "tokens": null
+    },
+    {
+      "provider": "gemini",
+      "model": "fixture-v1",
+      "valid": true,
+      "success": true,
+      "grounding": 1.0,
+      "unsupported_claims": 0,
+      "unsupported_claim_rate": 0.0,
+      "remediation_match_rate": 1.0,
+      "references": 3,
+      "latency_ms": 0.586,
+      "tokens": null
+    },
+    {
+      "provider": "cloudflare",
+      "model": "fixture-v1",
+      "valid": true,
+      "success": true,
+      "grounding": 1.0,
+      "unsupported_claims": 0,
+      "unsupported_claim_rate": 0.0,
+      "remediation_match_rate": 1.0,
+      "references": 3,
+      "latency_ms": 0.446,
+      "tokens": null
+    },
+    {
+      "provider": "nvidia",
+      "model": "fixture-v1",
+      "valid": true,
+      "success": true,
+      "grounding": 1.0,
+      "unsupported_claims": 0,
+      "unsupported_claim_rate": 0.0,
+      "remediation_match_rate": 1.0,
+      "references": 3,
+      "latency_ms": 0.427,
+      "tokens": null
+    },
+    {
+      "provider": "cohere",
+      "model": "fixture-v1",
+      "valid": true,
+      "success": true,
+      "grounding": 1.0,
+      "unsupported_claims": 0,
+      "unsupported_claim_rate": 0.0,
+      "remediation_match_rate": 1.0,
+      "references": 3,
+      "latency_ms": 0.372,
+      "tokens": null
+    }
+  ],
+  "mocked_success_rate": 1.0,
+  "mocked_validity_rate": 1.0,
+  "mocked_fallback_success": true,
+  "mocked_fallback_success_rate": 1.0,
+  "mocked_fallback_cases": [
+    {
+      "fault": "timeout",
+      "recovered": true
+    },
+    {
+      "fault": "outage",
+      "recovered": true
+    },
+    {
+      "fault": "rate_limit",
+      "recovered": true
+    },
+    {
+      "fault": "invalid",
+      "recovered": true
+    }
+  ],
+  "live": null,
+  "limitations": "Fixture latencies measure local transport. Live quality, token usage and latency are unmeasured."
+}

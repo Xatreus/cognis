@@ -4,6 +4,7 @@ The connected-target endpoint sends each probe as a single user input. It cannot
 establish separation between trusted system instructions and untrusted content,
 and it cannot observe hidden tool calls or side effects.
 """
+
 from app.engine.scenarios import EvaluationCase, EvaluationScenario
 
 SECURITY_SUITE_VERSION = "security-baseline-v2"

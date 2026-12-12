@@ -1,6 +1,7 @@
 """Small, opt-in fault injectors for testing agent error handling."""
+
 from dataclasses import dataclass
-from typing import Any, Callable
+from typing import Any
 
 
 @dataclass(frozen=True)

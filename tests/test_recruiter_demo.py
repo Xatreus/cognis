@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from app.engine.evaluator import run_evaluation
 from examples.sample_agent import SampleSupportAgent
@@ -26,7 +26,7 @@ def test_recruiter_demo_passes_correctness_and_security_cases():
 
 def test_demo_report_includes_metrics_failures_and_security_results():
     result = run_evaluation(SampleSupportAgent(), build_scenario())
-    report = render_markdown(result, datetime.now(timezone.utc).isoformat())
+    report = render_markdown(result, datetime.now(UTC).isoformat())
 
     assert "Pass rate:** 6/6 (100.0%)" in report
     assert "Failures:** 0" in report

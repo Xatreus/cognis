@@ -62,3 +62,15 @@ reports/
 .env.local
 compose.override.yaml
 docker-compose.override.yml
+# Local evidence, database sidecars and operator policy
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite3-*
+*.db-*
+*.dump
+*.pfx
+*.p12
+eligibility*.json
+gate.json
+/benchmark.json

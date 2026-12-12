@@ -4,10 +4,10 @@ import time
 import pytest
 
 from app.engine.assertions import evaluate_assertions
+from app.engine.evaluator import run_evaluation
 from app.engine.fault_injection import FaultInjectingAgent, FaultPlan
 from app.engine.runner import AgentExecutionError, normalize_output, run_agent
 from app.engine.scenarios import EvaluationCase, EvaluationScenario
-from app.engine.evaluator import run_evaluation
 from app.observability.telemetry import summarize_run
 
 
@@ -71,9 +71,7 @@ def test_metrics_include_latency_percentiles():
 def test_generic_evaluator_accepts_callable_agent():
     scenario = EvaluationScenario(
         name="simple",
-        cases=(
-            EvaluationCase(case_id="hello", input="hello", expected_output="hello world"),
-        ),
+        cases=(EvaluationCase(case_id="hello", input="hello", expected_output="hello world"),),
     )
     result = run_evaluation(lambda value: value + " world", scenario)
     assert result.status == "passed"

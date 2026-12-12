@@ -1,11 +1,11 @@
 """Bounded HTTP response parsing for untrusted agent/provider endpoints."""
+
 from __future__ import annotations
 
 import json
 from typing import Any
 
 import httpx
-
 
 DEFAULT_MAX_RESPONSE_BYTES = 1_000_000
 
@@ -39,9 +39,7 @@ async def post_json_bounded(
         response.raise_for_status()
         async for chunk in response.aiter_bytes():
             if len(body) + len(chunk) > max_response_bytes:
-                raise TargetResponseTooLarge(
-                    f"Target response exceeded {max_response_bytes} bytes"
-                )
+                raise TargetResponseTooLarge(f"Target response exceeded {max_response_bytes} bytes")
             body.extend(chunk)
 
     try:

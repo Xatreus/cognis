@@ -4,6 +4,7 @@ This is defense-in-depth, not a guarantee that arbitrary user data or PII is
 removed. Treat traces as sensitive, collect them only when explicitly enabled,
 and configure retention/access controls for deployments.
 """
+
 from __future__ import annotations
 
 import re
@@ -19,13 +20,15 @@ _REDACTED = "[REDACTED]"
 _TRUNCATED = "[TRUNCATED]"
 _SENSITIVE_KEY = re.compile(
     r"(?i)(authorization|api[_-]?key|access[_-]?token|refresh[_-]?token|"
-    r"secret|password|credential|cookie|private[_-]?key|client[_-]?secret)"
+    r"secret|password|credential|cookie|private[_-]?key|client[_-]?secret|(?:^|[_-])token$)"
 )
 _STRING_PATTERNS = (
     re.compile(r"(?i)\bBearer\s+[A-Za-z0-9._~+/=-]{12,}"),
     re.compile(r"\bAKIA[0-9A-Z]{16}\b"),
     re.compile(r"\bsk-[A-Za-z0-9_-]{20,}\b"),
-    re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----[\s\S]*?-----END (?:RSA |EC |OPENSSH )?PRIVATE KEY-----"),
+    re.compile(
+        r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----[\s\S]*?-----END (?:RSA |EC |OPENSSH )?PRIVATE KEY-----"
+    ),
 )
 
 

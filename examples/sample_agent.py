@@ -3,6 +3,7 @@
 This is deliberately not an LLM. It gives the demo stable expected outputs so
 reviewers can verify Cognis scoring and report generation without API keys.
 """
+
 from dataclasses import dataclass
 
 

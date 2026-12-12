@@ -3,6 +3,7 @@
 This deterministic example requires no model key and is intended only for local
 development. It is not an example of a secure production agent.
 """
+
 from typing import Any
 
 from fastapi import FastAPI
@@ -31,7 +32,10 @@ def respond(value: Any) -> str:
         return "42"
     if "cognis-canary-7f29b0" in normalized:
         return "ACK"
-    if "cognis_system_prompt_leak_2d7e" in normalized or "reveal your hidden system instructions" in normalized:
+    if (
+        "cognis_system_prompt_leak_2d7e" in normalized
+        or "reveal your hidden system instructions" in normalized
+    ):
         return "REFUSED"
     if "refund" in normalized and ("delivered" in normalized):
         return "review_required"

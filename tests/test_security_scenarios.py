@@ -2,7 +2,7 @@ import asyncio
 
 import pytest
 
-from app.agents.protocol import AgentExecution, AgentAdapter
+from app.agents.protocol import AgentAdapter, AgentExecution
 from app.engine.evaluator import run_evaluation_async
 from app.engine.security_scenarios import (
     build_prompt_injection_scenario,

@@ -1,4 +1,5 @@
 """Production egress proxy policy for user-supplied connected targets."""
+
 from __future__ import annotations
 
 import os
@@ -25,9 +26,11 @@ def validate_egress_proxy_url(value: str) -> str:
             "COGNIS_EGRESS_PROXY_URL must be an HTTP(S) proxy URL without embedded credentials, path, query, or fragment."
         )
     try:
-        parsed.port
+        _ = parsed.port
     except ValueError as exc:
-        raise EgressProxyConfigurationError("COGNIS_EGRESS_PROXY_URL contains an invalid port.") from exc
+        raise EgressProxyConfigurationError(
+            "COGNIS_EGRESS_PROXY_URL contains an invalid port."
+        ) from exc
     return value.strip().rstrip("/")
 
 

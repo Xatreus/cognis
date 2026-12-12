@@ -1,40 +1,95 @@
-const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];let runs=[];const key='cognis.dashboard.token',token=()=>sessionStorage.getItem(key)||'';function esc(v){return String(v??'—').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}function pct(v){return Number.isFinite(Number(v))?(Number(v)*100).toFixed(1)+'%':'—'}function ms(v){return v==null?'—':Number(v).toFixed(1)+' ms'}function date(v){const d=new Date(v);return v&&!Number.isNaN(d.getTime())?d.toLocaleString():'Unknown date'}function notice(t,error=false){let n=$('#notice');n.textContent=t;n.classList.toggle('error',error);n.hidden=!t}async function api(path,opts={}){let h={'Content-Type':'application/json',...(opts.headers||{})};if(token())h.Authorization='Bearer '+token();let res;try{res=await fetch(path,{...opts,headers:h})}catch{throw Error('Cannot reach the Cognis API. Start FastAPI and retry.')}if(!res.ok){let msg='Request failed ('+res.status+')';try{let d=await res.json();if(typeof d.detail==='string')msg=d.detail}catch{}if(res.status===401)$('#token-dialog').showModal();throw Error(msg)}return res.json()}function showView(v){let overview=v==='overview';$('#overview-view').hidden=!overview;$('#history-view').hidden=overview;$('#page-title').textContent=overview?'Evaluation overview':'Evaluation history';$$('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===v));if(!overview)renderHistory()}function item(r){return '<div class="run-item" data-id="'+esc(r.evaluation_id)+'"><div class="run-icon '+(r.status==='failed'?'failed':'')+'">'+(r.status==='failed'?'!':'✓')+'</div><div class="run-info"><b>'+esc(r.suite||'Evaluation')+'</b><small>'+esc(date(r.created_at))+' · '+esc(r.evaluation_id).slice(0,8)+'</small></div><div class="run-score">'+esc(pct(r.pass_rate))+'<small>'+esc(r.passed)+'/'+esc(r.total)+' passed</small></div></div>'}function bind(root){root.querySelectorAll('[data-id]').forEach(e=>e.onclick=()=>detail(e.dataset.id))}function renderRecent(){let el=$('#recent-list');el.innerHTML=runs.length?runs.slice(0,5).map(item).join():'<div class="empty">No saved evaluations yet. Run the demo suite to create your first result.</div>';bind(el)}function renderStats(){let n=runs.length;$('#stat-total').textContent=n;$('#stat-pass').textContent=n?pct(runs.reduce((s,r)=>s+Number(r.pass_rate||0),0)/n):'—';$('#stat-failed').textContent=runs.reduce((s,r)=>s+Number(r.failed||0),0);$('#stat-latency').textContent=runs[0]?ms(runs[0].latency_mean_ms):'—';$('#snapshot-label').textContent=n?'LIVE DATA':'AWAITING RUNS'}function renderHistory(){let el=$('#history-list');if(!runs.length){el.innerHTML='<div class="empty">No evaluations saved for this tenant. Run the demo suite to get started.</div>';return}el.innerHTML='<table><thead><tr><th>SUITE / RUN ID</th><th>CREATED</th><th>STATUS</th><th>PASS RATE</th><th>CASES</th></tr></thead><tbody>'+runs.map(r=>'<tr data-id="'+esc(r.evaluation_id)+'"><td><b>'+esc(r.suite)+'</b><br><span style="color:var(--muted)">'+esc(r.evaluation_id).slice(0,18)+'</span></td><td>'+esc(date(r.created_at))+'</td><td><span class="status '+esc(r.status)+'">'+esc((r.status||'unknown').toUpperCase())+'</span></td><td>'+esc(pct(r.pass_rate))+'</td><td>'+esc(r.passed)+' / '+esc(r.total)+'</td></tr>').join('')+'</tbody></table>';bind(el)}async function refresh(show=true){if(show)notice('');$('#connection-label').textContent='Checking';try{let d=await api('/evaluations/history?limit=100&offset=0');runs=d.items||[];$('#connection-label').textContent='Connected';renderStats();renderRecent();renderHistory();if(runs[0]){try{let latest=await api('/evaluations/history/'+encodeURIComponent(runs[0].evaluation_id));$('#stat-latency').textContent=ms((latest.result||latest).metrics?.latency_mean_ms)}catch{}}if(show)notice('History refreshed from the Cognis API.')}catch(e){$('#connection-label').textContent='Offline';renderStats();renderRecent();renderHistory();if(show)notice(e.message,true)}}async function run(){let bs=[$('#run-btn'),$('#hero-run-btn')];bs.forEach(b=>{b.disabled=true;b.textContent='Running…'});notice('Running the deterministic demo suite and saving its result…');try{let r=await api('/evaluations',{method:'POST',body:JSON.stringify({suite:'demo',include_traces:true})});notice('Evaluation finished: '+r.passed+'/'+r.total+' cases passed.');await refresh(false);await detail(r.evaluation_id)}catch(e){notice(e.message,true)}finally{bs.forEach((b,i)=>{b.disabled=false;b.textContent=i?'Run demo suite →':'▶ Run evaluation'})}}async function detail(id){$('#detail-panel').hidden=false;$('#detail-title').textContent='Loading evaluation…';$('#detail-subtitle').textContent=id;$('#detail-content').innerHTML='<div class="empty">Fetching persisted result…</div>';$('#detail-panel').scrollIntoView({behavior:'smooth',block:'start'});try{let d=await api('/evaluations/history/'+encodeURIComponent(id)),r=d.result||d,m=r.metrics||{};$('#detail-title').textContent=r.suite+' · '+r.status.toUpperCase();$('#detail-subtitle').textContent='Run '+r.evaluation_id+' · '+date(d.created_at)+' · '+r.passed+'/'+r.total+' passed · '+pct(r.pass_rate);let stats='<div class="stats" style="margin-bottom:15px">'+[['Pass rate',pct(r.pass_rate)],['Mean latency',ms(m.latency_mean_ms)],['P95 latency',ms(m.latency_p95_ms)],['Failed cases',r.failed]].map(x=>'<article class="stat"><small>'+x[0]+'</small><strong>'+esc(x[1])+'</strong></article>').join('')+'</div>';let cases=(r.results||[]).map(c=>'<article class="detail-case"><div class="detail-case-head"><h4>'+esc(c.case_id)+'</h4><span class="badge '+(c.passed?'':'failed')+'">'+(c.passed?'PASS':'FAIL')+'</span></div><p><b>Expected:</b> '+esc(c.expected)+'<br><b>Actual:</b> '+esc(c.actual)+'<br><b>Latency:</b> '+esc(ms(c.duration_ms))+' · <b>Tags:</b> '+esc((c.tags||[]).join(', ')||'none')+'</p>'+(c.error?'<p><b>Error:</b> '+esc(c.error)+'</p>':'')+(c.assertions||[]).map(a=>'<div class="assertion"><span class="'+(a.passed?'ok':'no')+'">'+(a.passed?'✓':'✕')+'</span> <b>'+esc(a.name)+'</b> — '+esc(a.message)+'</div>').join('')+'</article>').join('');$('#detail-content').innerHTML=stats+(cases||'<div class="empty">No case-level results.</div>')}catch(e){$('#detail-content').innerHTML='<div class="empty">'+esc(e.message)+'</div>';notice(e.message,true)}}$$('[data-view]').forEach(b=>b.onclick=()=>showView(b.dataset.view));$('#run-btn').onclick=run;$('#hero-run-btn').onclick=run;$('#refresh-btn').onclick=()=>refresh();$('#history-refresh').onclick=()=>refresh();$('#close-detail').onclick=()=>$('#detail-panel').hidden=true;$('#token-form').addEventListener('submit',e=>{if(e.submitter?.id==='save-token'){e.preventDefault();let v=$('#api-token').value.trim();if(v)sessionStorage.setItem(key,v);else sessionStorage.removeItem(key);$('#token-dialog').close();refresh()}});window.addEventListener('DOMContentLoaded',()=>refresh(false));
-
-const targetDialog=$('#target-dialog');
-function syncTargetFields(){
- const model=$('#target-type').value==='model';
- $('#model-fields').hidden=!model;$('#agent-fields').hidden=model;
- $('#base-url-wrap').hidden=$('#provider').value!=='openai_compatible';
- $('#quality-fields').hidden=$('#target-suite').value!=='quality';
+import {
+  S,
+  add,
+  api,
+  el,
+  go,
+  notice
+} from "./ui.js";
+import {
+  command,
+  agents,
+  lab,
+  newPlan,
+  live,
+  findings
+} from "./assessments.js";
+import {
+  graph,
+  regression,
+  mesh,
+  reports,
+  settings
+} from "./explore.js";
+const pages = {
+  command: ["Command Center", "◈", command],
+  agents: ["AI Agents", "◇", agents],
+  lab: ["ScenarioLab", "⬡", lab],
+  new: ["New Assessment", "＋", newPlan],
+  live: ["Live Assessments", "◉", live],
+  findings: ["Security Findings", "≣", findings],
+  graph: ["TrustGraph", "⌘", graph],
+  regression: ["RegressionLab", "⇄", regression],
+  mesh: ["ModelMesh", "▦", mesh],
+  reports: ["Reports", "▤", reports],
+  settings: ["Settings", "⚙", settings]
+};
+const nav = document.querySelector("#nav"),
+  content = document.querySelector("#content");
+let task;
+for (const [id, [label, icon]] of Object.entries(pages)) {
+  const a = el("a");
+  a.href = "#" + id;
+  const glyph = el("span", icon);
+  glyph.setAttribute("aria-hidden", "true");
+  add(a, glyph, label);
+  nav.append(a)
 }
-$('#connect-btn').onclick=()=>{syncTargetFields();targetDialog.showModal()};
-$('#cancel-target').onclick=()=>targetDialog.close();
-$('#target-type').onchange=syncTargetFields;
-$('#provider').onchange=syncTargetFields;
-$('#target-suite').onchange=syncTargetFields;
-$('#target-form').addEventListener('submit',async e=>{
- e.preventDefault();const submit=$('#start-connected');submit.disabled=true;submit.textContent='Running…';notice('Running tests against your connected target…');
- const type=$('#target-type').value,suite=$('#target-suite').value,provider=$('#provider').value;
- const body={target_type:type,suite,provider,timeout_seconds:20,include_traces:true};
- if(type==='model'){body.api_key=$('#provider-key').value.trim();body.model=$('#provider-model').value.trim();if(provider==='openai_compatible')body.base_url=$('#provider-base-url').value.trim();}
- else {
-   body.endpoint_url=$('#agent-url').value.trim();body.auth_token=$('#agent-token').value.trim()||null;
-   body.allow_private_agent_url=$('#allow-private-agent').checked;
-   body.agent_auth_header=$('#agent-auth-style').value;
-   if($('#agent-contract').value==='question-answer'){body.agent_input_field='question';body.agent_output_field='answer';}
- }
- if(suite==='quality'){
-   const input=$('#quality-input').value;
-   if(!input.trim()){notice('Enter a test input for the custom quality suite.',true);submit.disabled=false;submit.textContent='Run tests';return}
-   const testCase={case_id:'custom_case_1',input, tags:['quality']};
-   const expected=$('#quality-expected').value.trim(),contains=$('#quality-contains').value.trim();
-   if(expected)testCase.expected_output=expected;if(contains)testCase.contains=[contains];body.cases=[testCase];
- }
- try{
-   const r=await api('/evaluations/connected',{method:'POST',body:JSON.stringify(body)});
-   targetDialog.close();notice('Connected-target run finished: '+r.passed+'/'+r.total+' checks passed.');await refresh(false);await detail(r.evaluation_id);
-   $('#provider-key').value='';$('#agent-token').value='';
- }catch(err){notice(err.message,true)}
- finally{submit.disabled=false;submit.textContent='Run tests'}
-});
-syncTargetFields();
+const theme = document.documentElement;
+theme.dataset.theme = localStorage.getItem("cognis.theme") === "light" ? "light" : "dark";
+document.querySelector("#theme").onclick = () => {
+  theme.dataset.theme = theme.dataset.theme === "dark" ? "light" : "dark";
+  localStorage.setItem("cognis.theme", theme.dataset.theme)
+};
+async function show() {
+  task?.abort();
+  task = new AbortController();
+  const signal = task.signal;
+  const id = Object.hasOwn(pages, location.hash.slice(1)) ? location.hash.slice(1) : "command";
+  const [label, , view] = pages[id];
+  for (const a of nav.children) {
+    if (a.hash === "#" + id) a.setAttribute("aria-current", "page");
+    else a.removeAttribute("aria-current")
+  }
+  document.title = "Cognis · " + label;
+  document.querySelector("#crumb").textContent = label;
+  notice();
+  const root = el("div");
+  content.replaceChildren(root);
+  root.textContent = "Loading…";
+  try {
+    if (id !== "settings") {
+      S.catalog = await api("/catalog");
+      if (signal.aborted) return;
+      document.querySelector("#mode").textContent = S.catalog.mode === "demo" ? "Demo Mode" : "Free AI Mode"
+    }
+    root.replaceChildren();
+    await view(root, signal)
+  } catch (e) {
+    if (!signal.aborted) {
+      notice(e.message);
+      if (root.textContent === "Loading…") root.replaceChildren();
+      if (!root.childNodes.length) {
+        const a = el("a", "Open Settings");
+        a.href = "#settings";
+        root.append(a)
+      }
+    }
+  }
+}
+document.querySelector(".skip").onclick = event => {
+  event.preventDefault();
+  content.focus()
+};
+window.addEventListener("hashchange", show);
+show();

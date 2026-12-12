@@ -1,4 +1,5 @@
 """Operator-controlled egress proxy configuration tests."""
+
 import pytest
 
 from app.security.egress import (

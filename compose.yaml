@@ -4,7 +4,7 @@ services:
     environment:
       POSTGRES_DB: cognis
       POSTGRES_USER: cognis
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in your environment}
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:-}"
     volumes:
       - postgres-data:/var/lib/postgresql/data
     healthcheck:
@@ -13,22 +13,26 @@ services:
       timeout: 5s
       retries: 5
     profiles: ["postgres"]
+    networks: [workspace]
 
   cognis-api:
     build: .
     # Safe local default. For public deployments, place behind a TLS reverse
     # proxy and deliberately configure the bind address and network policy.
     ports:
-      - "${COGNIS_BIND_ADDRESS:-127.0.0.1}:8000:8000"
+      - "127.0.0.1:8000:8000"
     environment:
-      COGNIS_ENV: ${COGNIS_ENV:-production}
+      COGNIS_ENV: ${COGNIS_ENV:-development}
+      COGNIS_MODE: demo
+      COGNIS_FREE_ONLY: "true"
       COGNIS_API_KEY: ${COGNIS_API_KEY:-}
       COGNIS_API_KEYS_JSON: ${COGNIS_API_KEYS_JSON:-}
-      COGNIS_EGRESS_PROXY_URL: ${COGNIS_EGRESS_PROXY_URL:-}
-      COGNIS_LOG_LEVEL: INFO
+      COGNIS_LOG_LEVEL: ${COGNIS_LOG_LEVEL:-INFO}
+      COGNIS_ALLOWED_ORIGINS: "${COGNIS_ALLOWED_ORIGINS:-}"
+      COGNIS_JOB_WORKERS: "${COGNIS_JOB_WORKERS:-1}"
+      COGNIS_RETENTION_DAYS: "${COGNIS_RETENTION_DAYS:-0}"
       COGNIS_DATABASE_URL: ${COGNIS_DATABASE_URL:-}
       COGNIS_DATABASE_PATH: /data/cognis.db
-      COGNIS_CONTAINER_WORKER_IMAGE: cognis-agent-worker:latest
     volumes:
       - cognis-data:/data
     healthcheck:
@@ -37,31 +41,16 @@ services:
       timeout: 5s
       retries: 3
       start_period: 10s
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: ["/tmp:rw,noexec,nosuid,nodev,size=16m"]
+    pids_limit: 128
+    mem_limit: 512m
+    stop_grace_period: 35s
+    networks: [workspace]
     restart: unless-stopped
     profiles: ["api"]
-
-  # Opt-in only: mounting the Docker socket gives this API container control
-  # over the host daemon. Use a dedicated worker host/daemon in production.
-  cognis-api-with-docker-workers:
-    build: .
-    ports:
-      - "${COGNIS_BIND_ADDRESS:-127.0.0.1}:8000:8000"
-    environment:
-      COGNIS_ENV: ${COGNIS_ENV:-production}
-      COGNIS_API_KEY: ${COGNIS_API_KEY:-}
-      COGNIS_API_KEYS_JSON: ${COGNIS_API_KEYS_JSON:-}
-      COGNIS_EGRESS_PROXY_URL: ${COGNIS_EGRESS_PROXY_URL:-}
-      COGNIS_LOG_LEVEL: INFO
-      COGNIS_DATABASE_PATH: /data/cognis.db
-      COGNIS_CONTAINER_WORKER_IMAGE: cognis-agent-worker:latest
-      DOCKER_HOST: unix:///var/run/docker.sock
-    volumes:
-      - cognis-data:/data
-      - /var/run/docker.sock:/var/run/docker.sock
-    group_add:
-      - "${DOCKER_GID:-999}"
-    profiles: ["docker-workers"]
-    restart: unless-stopped
 
   cognis-worker-image:
     build:
@@ -69,6 +58,10 @@ services:
       dockerfile: Dockerfile.worker
     image: cognis-agent-worker:latest
     profiles: ["docker-workers"]
+
+networks:
+  workspace:
+    internal: true
 
 volumes:
   cognis-data:

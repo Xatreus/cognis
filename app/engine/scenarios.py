@@ -1,4 +1,5 @@
 """Typed, provider-neutral test-case and scenario definitions."""
+
 from dataclasses import dataclass, field
 from typing import Any
 
