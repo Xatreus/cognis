@@ -1,5 +1,17 @@
 # COGNIS — Complete Flagship Product Transformation
 
+## Review scope · 14 December 2026
+
+Verify the full synthetic workflow, simplify unavailable controls, check Cognis defensively and test report-explainer with synthetic data. Support durable PostgreSQL reports. Keep unverified imports separate and make persistence of their count summaries explicit. The requested additional inference service is excluded because its [eligibility terms](https://openrouter.ai/terms) require users to be at least 18. The original numbered specification remains below.
+
+## Folder workflow · 14 December 2026
+
+Simplify the first run, support local folders and live observation of recorded behavior, and present plain-language evidence for the OWASP Agentic Top 10. Keep verified synthetic exercises distinct from project inventory and reported signals.
+
+## Scope update · 14 December 2026
+
+Extend assessment coverage across agent frameworks. Review sanitized recordings against an independent policy and distinguish imported observations from harness evidence. Keep executable testing confined to isolated synthetic environments. See the [implemented formats and limits](docs/trace-review.md). The original numbered requirements follow.
+
 ## ROLE AND OBJECTIVE
 
 Act as a principal software architect, senior full-stack engineer, AI inference engineer, defensive AI security engineer, UI/UX designer and QA engineer.

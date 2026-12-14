@@ -98,6 +98,8 @@ jobs:
           cognis-releasegate --baseline baseline --target improved --require approval --output reports/release-gate.json
           python -m scripts.benchmark --output reports/benchmark.json
       - run: python -m playwright install --with-deps chromium
+      - name: Run offline trace review tests
+        run: node --test tests/trace-review.test.mjs
       - name: Exercise the accessible dashboard and disposable database
         env:
           COGNIS_BROWSER_TEST: "1"

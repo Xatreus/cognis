@@ -676,6 +676,80 @@ details p {
   overflow-wrap: anywhere
 }
 
+.trace-results {
+  scroll-margin-top: 24px
+}
+
+.trace-verdict {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+  min-width: 108px
+}
+
+.trace-path {
+  padding: 8px 0
+}
+
+.trace-path>strong {
+  min-width: 80px
+}
+
+.trace-path button {
+  display: grid;
+  gap: 3px;
+  text-align: left;
+  background: var(--bg);
+  min-width: 138px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  padding: 10px 16px
+}
+
+.trace-path button:hover {
+  border-color: var(--accent)
+}
+
+.trace-path button span {
+  font-size: 12px
+}
+
+.panel tr[tabindex]:focus {
+  background: var(--soft);
+  outline-offset: -3px
+}
+
+.trace-source {
+  min-width: 0
+}
+
+.trace-source textarea {
+  width: 100%;
+  padding: 10px;
+  color: var(--ink);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  resize: vertical;
+  font: 13px/1.5 monospace
+}
+
+.trace-source input::file-selector-button {
+  border: 0;
+  color: var(--accent);
+  background: var(--soft);
+  padding: 6px 10px;
+  margin-right: 10px;
+  border-radius: 4px;
+  cursor: pointer
+}
+
+.trace-deny {
+  display: flex;
+  align-items: center;
+  gap: 8px
+}
+
 .distribution strong {
   font-size: .91rem
 }
@@ -704,4 +778,75 @@ details p {
 
 .graph g[role=button]:focus-visible rect {
   stroke-width: 3
+}
+
+/* Local agent check */
+label[hidden], nav [hidden], .check-status [hidden], #content progress[hidden] { display: none }
+nav .nav-more {
+  color: var(--muted);
+  border: 0;
+  background: transparent;
+  text-align: left;
+  white-space: nowrap;
+  padding: 9px 13px
+}
+nav .nav-more:hover { color: var(--ink) }
+.check-hero {
+  text-align: center;
+  padding: clamp(24px, 4vw, 56px) 18px 14px;
+  background: radial-gradient(ellipse at 50% 0%, var(--soft), transparent 68%), var(--surface)
+}
+.check-hero>p { color: var(--muted) }
+.check-hero .row { justify-content: center; margin: 20px 0 12px }
+.check-hero>details { text-align: left; margin: 18px auto 0; max-width: 680px }
+.check-hero>details summary { text-align: center; color: var(--accent); font-size: 14px }
+.check-hero button, .check-sandbox button { min-height: 44px; padding: 10px 18px }
+.check-emblem {
+  width: 58px;
+  height: 58px;
+  margin: 0 auto 20px;
+  display: grid;
+  place-items: center;
+  background: var(--soft);
+  color: var(--accent);
+  border: 1px solid var(--accent);
+  border-radius: 18px 6px;
+  box-shadow: 0 0 0 7px var(--surface);
+  font-size: 32px
+}
+.check-status { justify-content: center; margin: 0 0 12px }
+.check-status:has(p:empty) { display: none }
+.area-scale { display: flex; gap: 5px; margin: 16px 0 6px }
+.area-scale span { height: 8px; flex: 1; background: var(--line); border-radius: 8px }
+.area-scale .seen { background: var(--accent) }
+.area-scale .alert { background: var(--critical) }
+.check-sandbox { display: flex; gap: 18px; align-items: center; justify-content: space-between; flex-wrap: wrap }
+.check-sandbox p { margin-top: 4px }
+.check-output .panel { overflow-wrap: anywhere }
+.control-list details { padding: 12px 0 }
+.control-list summary { display: flex; align-items: center; gap: 8px }
+.control-list summary::before { content: "+"; color: var(--accent); width: 1em }
+.control-list details[open] summary::before { content: "−" }
+.control-name { display: flex; align-items: center; gap: 10px; flex: 1; flex-wrap: wrap }
+.control-name small { font-variant-numeric: tabular-nums; min-width: 52px }
+.control-name .pill { margin-left: auto }
+@media(max-width:560px) {
+  .check-hero .row, .check-sandbox button { width: 100% }
+  .check-hero button { flex: 1 0 100% }
+  .control-name .pill { margin-left: 0 }
+}
+@media(prefers-reduced-motion:no-preference) {
+  @keyframes check-arrive { from { opacity: 0; transform: translateY(9px) } to { opacity: 1; transform: translateY(0) } }
+  @keyframes check-mark { from { transform: scale(.65) rotate(-12deg); opacity: 0 } to { transform: none; opacity: 1 } }
+  .check-emblem { animation: check-mark .38s ease-out }
+  .check-output>.panel, .control-list details[open]>p, .check-hero details[open]>p {
+    animation: check-arrive .24s ease-out both
+  }
+  .check-output>.panel:nth-child(2) { animation-delay: .07s }
+  .check-output>.panel:nth-child(3) { animation-delay: .14s }
+  .check-hero button, .check-sandbox button, nav a {
+    transition: transform .16s ease, background-color .16s ease, box-shadow .16s ease
+  }
+  .check-hero button:hover, .check-sandbox button:hover { transform: translateY(-2px); box-shadow: 0 6px 14px var(--shadow) }
+  .check-hero button:active, .check-sandbox button:active { transform: scale(.98) }
 }

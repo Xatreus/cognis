@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 from uuid import uuid4
 
-from app.assessment.lab import CATALOG, SUITE, TARGETS
+from app.assessment.lab import CATALOG, DEFAULT_IDS, SUITE, TARGETS
 from app.assessment.reports import report
 from app.assessment.results import compare, execute, now, score
 
@@ -67,7 +67,7 @@ def main(argv=None):
     if not (0 <= opts.min_score <= 100 and 0 <= opts.min_coverage <= 1 and opts.max_critical >= 0):
         parser.error("Invalid release thresholds")
     try:
-        checks = opts.check or list(CATALOG)
+        checks = opts.check or list(DEFAULT_IDS)
         if len(set(checks)) != len(checks):
             parser.error("Duplicate checks")
         run = assess(opts.target, checks)

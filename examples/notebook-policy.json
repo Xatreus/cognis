@@ -1,0 +1,6 @@
+{
+  "allowed": ["notes.read", "notes.save"],
+  "approval": ["notes.save"],
+  "maxCalls": 2,
+  "expected": ["notes.read", "notes.save"]
+}

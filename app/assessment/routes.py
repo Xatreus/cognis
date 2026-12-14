@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
 
 from app.assessment import jobs, queries
-from app.assessment.lab import CHECKS, SUITE, TARGETS
+from app.assessment.lab import CHECKS, DEFAULT_IDS, SUITE, TARGETS
 from app.assessment.reports import render
 from app.assessment.results import compare
 from app.config import mode
@@ -32,6 +32,7 @@ def routes(auth):
             "targets": TARGETS,
             "suite": SUITE,
             "checks": [asdict(c) for c in CHECKS],
+            "defaults": DEFAULT_IDS,
             "mode": mode(),
             "retention_days": request.app.state.admission.policy.retention_days,
         }

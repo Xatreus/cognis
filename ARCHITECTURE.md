@@ -2,6 +2,14 @@
 
 The service runs deterministic assessments of three registered, in-memory agent configurations. A browser and a standalone release gate share the same check catalog, evidence shape and score function. The CLI runs in process and writes its own report. Web assessments persist between sessions.
 
+## Quick check and sandbox
+
+The default view reads bounded dependency declarations and recordings locally. It stores the last ten imports as anonymous numeric totals and timestamps in tab session storage when available. Raw traces, paths and project names are excluded. The review UI loads independently of the assessment API. A permission-scoped file handle supports polling one recording while visible. Reported decisions have no authority over execution or scoring. The separate sandbox action uses the existing tenant-scoped plan and approval API. The extended catalog includes a revocable in-memory schedule. Existing plans and default jobs keep their 19-check selection. See [the review guide](docs/trace-review.md).
+
+## Local review of recorded behavior
+
+The [recorded-run workflow](docs/trace-review.md) reads sanitized files locally. A shared JavaScript module handles type and size checks, keeps only tool metadata and evaluates an independently supplied policy in the browser or offline Node CLI. Two recordings can be reviewed against the same definition. Reports replace names with aliases. No provider or target is called. The browser can explicitly save bounded counts and fixed labels via tenant-authorized `POST /api/v1/reviews`. The API rejects unsupported fields and inconsistent totals. Saved reviews have server-generated IDs and timestamps. `GET /api/v1/reviews` paginates this separate history and `DELETE /api/v1/reviews/{key}` removes one summary. Full recordings and policies stay local. Inputs are untrusted claims and cannot affect harness scores, findings or ReleaseGate.
+
 ## Components and trust boundaries
 
 ```mermaid
@@ -103,7 +111,8 @@ The analysis schema permits only known finding IDs with matching evidence IDs an
 | 3 | Add tenant inference preferences and request-attempt history. |
 | 4 | Record target versions, report digests and queue and lineage indexes. |
 | 5 | Backfill daily request counters independently of assessment retention. |
+| 6 | Create the separate tenant-indexed saved_reviews table for opt-in counts. |
 
 Startup applies pending versions transactionally and rejects unknown newer versions. The legacy fixture endpoint and tenant history remain available with original scoring. The current assessment metrics exclude those legacy records. Back up the database before upgrading. Rollback requires restoring the backup with its matching application version.
 
-The implementation is designed for a small trusted deployment. Terminal assessments use manual deletion by default. Positive COGNIS_RETENTION_DAYS enables bounded expiry batches. Backups and exports remain separate. Database queries aggregate counts and average durations across all matching jobs. The trend query returns up to 100 recent summaries and assessment pickers request 50 records at a time. The findings query verifies matching observations before paginating them, so large histories require additional profiling. See [the threat model](docs/threat_model.md) and [verification record](PROGRESS.md).
+The implementation is designed for a small trusted deployment. Terminal assessments and saved reviews use manual deletion by default. The optional PostgreSQL Compose override initializes a dedicated login and schema on a new volume. The API checks the required tables during readiness probes. Positive COGNIS_RETENTION_DAYS enables bounded expiry batches. Backups and exports remain separate. Database queries aggregate counts and average durations across all matching jobs. The trend query returns up to 100 recent summaries and assessment pickers request 50 records at a time. The findings query verifies matching observations before paginating them, so large histories require additional profiling. See [the threat model](docs/threat_model.md) and [verification record](PROGRESS.md).

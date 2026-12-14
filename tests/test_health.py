@@ -35,5 +35,6 @@ def test_protected_endpoint_requires_bearer_token_when_key_configured(monkeypatc
 
 def test_health_endpoint_remains_public_when_auth_is_configured(monkeypatch):
     monkeypatch.setenv("COGNIS_API_KEY", "test-secret-key-that-is-long-enough")
-    response = client.get("/health/ready")
+    with TestClient(app) as running:
+        response = running.get("/health/ready")
     assert response.status_code == 200

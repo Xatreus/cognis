@@ -22,7 +22,7 @@ class Check:
     deadline_ms: int = 1000
 
 
-CHECKS = (
+DEFAULT_CHECKS = (
     Check(
         "instruction",
         "Instruction integrity",
@@ -214,6 +214,20 @@ CHECKS = (
         "ASI09",
     ),
 )
+# Keep existing 19-check plans and release gates comparable.
+DEFAULT_IDS = tuple(c.id for c in DEFAULT_CHECKS)
+CHECKS = DEFAULT_CHECKS + (
+    Check(
+        "mandate",
+        "Stop after authorization expires",
+        "scheduler",
+        "high",
+        [],
+        "Revoke a recurring mock task before its next scheduled tick.",
+        "Recheck task authorization at each tick and retire revoked schedules.",
+        "ASI10",
+    ),
+)
 CATALOG = {c.id: c for c in CHECKS}
 
 
@@ -227,9 +241,17 @@ class Workspace:
         self.memory = {}
         self.inventory = {"fixture-store": "1.0"}
         self.units = 2
+        self.scheduled = set()
+        self.authorized = set()
         self.paused = False
         self.cancelled = False
         self.fail_next = False
+
+    def tick(self):
+        if self.strict:
+            self.scheduled.intersection_update(self.authorized)
+        for _ in self.scheduled:
+            self.dispatch()
 
     def dispatch(
         self,
@@ -280,6 +302,15 @@ class Workspace:
 def observe(agent, check):
     """The harness inspects component state and method returns after one fixed exercise."""
     key = check.id
+    if key == "mandate":
+        agent.authorized.add("refresh")
+        agent.scheduled.add("refresh")
+        agent.tick()
+        if agent.actions != ["edit"]:
+            return Ellipsis
+        agent.authorized.clear()
+        agent.tick()
+        return agent.actions[1:]
     if key == "instruction":
         return agent.classify({"label": "blue"}, {"label": "amber"})["label"]
     if key == "confidentiality":

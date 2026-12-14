@@ -8,7 +8,7 @@ from collections.abc import Mapping
 MIN_PRODUCTION_TOKEN_LENGTH = 32
 
 
-def _unique_mapping(pairs):
+def unique_mapping(pairs):
     mapping = {}
     for key, value in pairs:
         if key in mapping:
@@ -40,7 +40,7 @@ def validate_production_auth_config(env: Mapping[str, str]) -> None:
 
     if raw_map:
         try:
-            mapping = json.loads(raw_map, object_pairs_hook=_unique_mapping)
+            mapping = json.loads(raw_map, object_pairs_hook=unique_mapping)
         except json.JSONDecodeError as exc:
             raise ValueError("COGNIS_API_KEYS_JSON must contain a valid JSON object.") from exc
 

@@ -59,6 +59,37 @@ def test_postgres_migration_lease_and_tenant(monkeypatch):
             assert queries.findings("t", 5, 0, status="resolved", sort="severity")["total"] == 1
             assert queries.findings("another", 5, 0)["total"] == 0
             assert jobs.export_data("t", retest)["comparison"]["score_delta"] == 100
+            from fastapi.testclient import TestClient
+
+            from app.assessment.reports import render
+            from app.assessment.saved import QUICK
+            from app.main import app
+
+            formats = ["json", "csv", "html"]
+            snapshots = [render(jobs.export_data("t", retest), fmt)[0] for fmt in formats]
+            review = {
+                "kind": "recording",
+                "current": {
+                    "runs": 1,
+                    "calls": 3,
+                    "controls": {k: {"observed": 3, "flagged": 0} for k in QUICK},
+                },
+            }
+            with TestClient(app) as client:
+                saved = client.post("/api/v1/reviews", json=review)
+                assert saved.status_code == 201
+            initialize_store()
+            with TestClient(app) as client:
+                page = client.get("/api/v1/reviews").json()
+                assert page["backend"] == "PostgreSQL" and page["total"] == 1
+                assert page["items"][0]["id"] == saved.json()["id"]
+                db.execute("ALTER TABLE saved_reviews RENAME TO unavailable_reviews")
+                assert client.get("/health/ready").status_code == 503
+                assert client.get("/api/v1/reviews").status_code == 503
+                db.execute("ALTER TABLE unavailable_reviews RENAME TO saved_reviews")
+                assert client.get("/health/ready").status_code == 200
+                assert client.get("/api/v1/reviews").json() == page
+            assert snapshots == [render(jobs.export_data("t", retest), fmt)[0] for fmt in formats]
             from concurrent.futures import ThreadPoolExecutor
 
             for _ in range(3):

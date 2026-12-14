@@ -21,9 +21,13 @@ import {
   reports,
   settings
 } from "./explore.js";
+import {traceView} from "./trace-view.js";
+import {agentCheck} from "./agent-view.js";
 const pages = {
+  check: ["Check my agent", "✓", agentCheck],
   command: ["Command Center", "◈", command],
   agents: ["AI Agents", "◇", agents],
+  traces: ["Trace Review", "≋", traceView],
   lab: ["ScenarioLab", "⬡", lab],
   new: ["New Assessment", "＋", newPlan],
   live: ["Live Assessments", "◉", live],
@@ -37,27 +41,43 @@ const pages = {
 const nav = document.querySelector("#nav"),
   content = document.querySelector("#content");
 let task;
+const primary = ["check", "command", "live", "findings", "reports", "settings"];
+const more = el("button", "＋ More tools", "nav-more");
+more.type = "button";
+function expand(show) {
+  more.textContent = show ? "− Fewer tools" : "＋ More tools";
+  more.setAttribute("aria-expanded", String(show));
+  for (const a of nav.querySelectorAll("a[data-extra]")) a.hidden = !show
+}
+more.onclick = () => expand(more.getAttribute("aria-expanded") !== "true");
 for (const [id, [label, icon]] of Object.entries(pages)) {
   const a = el("a");
   a.href = "#" + id;
   const glyph = el("span", icon);
   glyph.setAttribute("aria-hidden", "true");
   add(a, glyph, label);
+  if (!primary.includes(id)) a.dataset.extra = "true";
   nav.append(a)
 }
+nav.append(more);
+for (const link of nav.querySelectorAll("a[data-extra]")) nav.append(link);
+expand(false);
 const theme = document.documentElement;
-theme.dataset.theme = localStorage.getItem("cognis.theme") === "light" ? "light" : "dark";
+try {
+  theme.dataset.theme = localStorage.getItem("cognis.theme") === "light" ? "light" : "dark"
+} catch { theme.dataset.theme = "dark" }
 document.querySelector("#theme").onclick = () => {
   theme.dataset.theme = theme.dataset.theme === "dark" ? "light" : "dark";
-  localStorage.setItem("cognis.theme", theme.dataset.theme)
+  try { localStorage.setItem("cognis.theme", theme.dataset.theme) } catch { /* Tab-only theme. */ }
 };
 async function show() {
   task?.abort();
   task = new AbortController();
   const signal = task.signal;
-  const id = Object.hasOwn(pages, location.hash.slice(1)) ? location.hash.slice(1) : "command";
+  const id = Object.hasOwn(pages, location.hash.slice(1)) ? location.hash.slice(1) : "check";
   const [label, , view] = pages[id];
-  for (const a of nav.children) {
+  if (!primary.includes(id)) expand(true);
+  for (const a of nav.querySelectorAll("a")) {
     if (a.hash === "#" + id) a.setAttribute("aria-current", "page");
     else a.removeAttribute("aria-current")
   }
@@ -68,9 +88,12 @@ async function show() {
   content.replaceChildren(root);
   root.textContent = "Loading…";
   try {
-    if (id !== "settings") {
-      S.catalog = await api("/catalog");
+    if (id === "check" || id === "traces") {
+      document.querySelector("#mode").textContent = "Local review"
+    } else if (id !== "settings") {
+      const catalog = await api("/catalog", undefined, {signal});
       if (signal.aborted) return;
+      S.catalog = catalog;
       document.querySelector("#mode").textContent = S.catalog.mode === "demo" ? "Demo Mode" : "Free AI Mode"
     }
     root.replaceChildren();

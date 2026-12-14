@@ -1,0 +1,26 @@
+# Optional PostgreSQL backend for a fresh local database. The SQLite volume stays intact.
+services:
+  postgres:
+    profiles: [api]
+    environment:
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?Set a private database administrator password}"
+      COGNIS_DB_PASSWORD: "${COGNIS_DB_PASSWORD:?Set a separate application password}"
+    configs:
+      - source: create-app-role
+        target: /docker-entrypoint-initdb.d/10-cognis.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U cognis_app -d cognis"]
+  cognis-api:
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      COGNIS_DATABASE_URL: "postgresql://cognis_app@postgres:5432/cognis"
+      PGPASSWORD: "${COGNIS_DB_PASSWORD:?Set a separate application password}"
+
+configs:
+  create-app-role:
+    content: |
+      \getenv app_password COGNIS_DB_PASSWORD
+      CREATE ROLE cognis_app LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD :'app_password';
+      CREATE SCHEMA AUTHORIZATION cognis_app;

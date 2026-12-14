@@ -57,18 +57,21 @@ def metrics(tenant, **filters):
         ]
         trends = []
         for r in db.execute(
-            f"""SELECT j.id,j.target,j.created,j.summary FROM assessment_jobs j WHERE {where}
+            f"""SELECT j.id,j.target,j.created,j.summary,j.plan,j.suite FROM assessment_jobs j WHERE {where}
                 AND j.state IN ('completed','completed_with_limitations') AND j.summary IS NOT NULL
                 ORDER BY j.created DESC,j.id DESC LIMIT 100""",
             params,
         ):
             summary = json.loads(r["summary"])
+            plan = sorted(json.loads(r["plan"]))
             trends.append(
                 {
                     "id": r["id"],
                     "at": r["created"],
                     "target": r["target"],
                     "score": summary["score"],
+                    "scope": [r["suite"], *plan],
+                    "planned": len(plan),
                     "coverage": summary["coverage"],
                     "critical": summary["critical"],
                     "confidence": summary["confidence"],

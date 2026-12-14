@@ -38,7 +38,7 @@ logger = logging.getLogger(__name__)
 
 COGNIS_ENV = os.getenv("COGNIS_ENV", "development").strip().lower()
 
-from app.security.auth_config import validate_production_auth_config
+from app.security.auth_config import unique_mapping, validate_production_auth_config
 
 try:
     validate_production_auth_config(os.environ)
@@ -120,10 +120,14 @@ async def require_api_key(authorization: str | None = Header(default=None)) -> s
     raw_map = os.getenv("COGNIS_API_KEYS_JSON", "").strip()
     if raw_map:
         try:
-            parsed = json.loads(raw_map)
-            if not isinstance(parsed, dict) or not all(
-                isinstance(k, str) and k and isinstance(v, str) and v.strip()
-                for k, v in parsed.items()
+            parsed = json.loads(raw_map, object_pairs_hook=unique_mapping)
+            if (
+                not isinstance(parsed, dict)
+                or not parsed
+                or not all(
+                    isinstance(k, str) and k.strip() == k and k and isinstance(v, str) and v.strip()
+                    for k, v in parsed.items()
+                )
             ):
                 raise ValueError("Expected a JSON object mapping API keys to tenant IDs")
             configured.update({k: v.strip() for k, v in parsed.items()})
@@ -132,6 +136,8 @@ async def require_api_key(authorization: str | None = Header(default=None)) -> s
                 status_code=503, detail="API key tenant mapping is invalid"
             ) from exc
     legacy_key = os.getenv("COGNIS_API_KEY", "").strip()
+    if legacy_key in configured:
+        raise HTTPException(status_code=503, detail="Ambiguous workspace authentication")
     if legacy_key:
         configured.setdefault(
             legacy_key, os.getenv("COGNIS_TENANT_ID", "default").strip() or "default"
@@ -268,6 +274,8 @@ from app.assessment.routes import routes
 
 @app.exception_handler(sqlite3.OperationalError)
 @app.exception_handler(psycopg.OperationalError)
+@app.exception_handler(psycopg.errors.UndefinedTable)
+@app.exception_handler(psycopg.errors.InsufficientPrivilege)
 async def storage_outage(request, exc):
     event("storage_failure", error=type(exc).__name__)
     return JSONResponse({"detail": "Persistence backend unavailable"}, status_code=503)
@@ -278,7 +286,10 @@ async def job_error(request, exc):
     return JSONResponse({"detail": str(exc)}, status_code=exc.status)
 
 
+from app.assessment.saved import routes as saved_routes
+
 app.include_router(routes(require_api_key))
+app.include_router(saved_routes(require_api_key))
 
 from app.inference.routes import routes as inference_routes
 

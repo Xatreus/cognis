@@ -9,7 +9,7 @@ from uuid import uuid4
 
 import psycopg
 
-from app.assessment.lab import CATALOG, SUITE, TARGETS
+from app.assessment.lab import CATALOG, DEFAULT_IDS, SUITE, TARGETS
 from app.assessment.results import compare, digest, execute, now, score, valid_observation
 from app.config import number
 from app.observability.logging import event
@@ -56,7 +56,7 @@ def _row(db, tenant, job):
 
 
 def create(tenant, target, checks=None, parent=None):
-    ids = list(CATALOG) if checks is None else checks
+    ids = list(DEFAULT_IDS) if checks is None else checks
     if (
         target not in TARGETS
         or not ids
@@ -344,9 +344,15 @@ def expire(days):
         ).fetchall()
         for row in rows:
             _remove(db, row["tenant"], row["id"])
-    if rows:
-        event("retention", count=len(rows))
-    return len(rows)
+        removed = db.execute(
+            """DELETE FROM saved_reviews WHERE id IN
+            (SELECT id FROM saved_reviews WHERE created<? ORDER BY created LIMIT 100)""",
+            (cutoff,),
+        ).rowcount
+    count = len(rows) + removed
+    if count:
+        event("retention", count=count)
+    return count
 
 
 def _remove(db, tenant, job):
@@ -375,7 +381,7 @@ class Worker:
             try:
                 if self.retention_days and time.monotonic() >= cleanup_at:
                     cleanup_at = time.monotonic() + (
-                        5 if expire(self.retention_days) == 100 else 3600
+                        5 if expire(self.retention_days) >= 100 else 3600
                     )
                 task = claim()
                 self.last_poll = time.monotonic()

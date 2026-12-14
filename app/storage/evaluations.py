@@ -41,9 +41,17 @@ def _is_postgres(conn) -> bool:
 
 
 def check_store() -> None:
-    """Raise if the configured persistence backend cannot answer a trivial query."""
+    """Verify the migrated tables are readable without fetching any tenant data."""
     with closing(_connect()) as conn:
-        conn.execute("SELECT 1").fetchone()
+        conn.execute("""SELECT 1 FROM schema_migrations
+            UNION ALL SELECT 1 FROM evaluation_runs
+            UNION ALL SELECT 1 FROM assessment_jobs
+            UNION ALL SELECT 1 FROM assessment_events
+            UNION ALL SELECT 1 FROM assessment_checks
+            UNION ALL SELECT 1 FROM inference_preferences
+            UNION ALL SELECT 1 FROM inference_attempts
+            UNION ALL SELECT 1 FROM daily_usage
+            UNION ALL SELECT 1 FROM saved_reviews LIMIT 0""").fetchone()
 
 
 def initialize_store() -> None:

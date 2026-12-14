@@ -34,7 +34,7 @@ def migrate():
     with transaction(write=True) as db:
         db.execute("CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY)")
         versions = {row["version"] for row in db.execute("SELECT version FROM schema_migrations")}
-        if versions - {1, 2, 3, 4, 5}:
+        if versions - {1, 2, 3, 4, 5, 6}:
             raise RuntimeError("Database requires a newer Cognis version")
         if 1 not in versions:
             _legacy_schema(db.conn)
@@ -81,3 +81,9 @@ def migrate():
             db.execute("""INSERT INTO daily_usage SELECT substr(stamp,1,10),provider,tenant,COUNT(*)
                 FROM inference_attempts GROUP BY substr(stamp,1,10),provider,tenant""")
             db.execute("INSERT INTO schema_migrations VALUES (5)")
+
+        if 6 not in versions:
+            db.execute("""CREATE TABLE saved_reviews (
+                id TEXT PRIMARY KEY, tenant TEXT NOT NULL, created TEXT NOT NULL, report TEXT NOT NULL)""")
+            db.execute("CREATE INDEX reviews_tenant_created ON saved_reviews(tenant,created,id)")
+            db.execute("INSERT INTO schema_migrations VALUES (6)")

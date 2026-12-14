@@ -1,5 +1,53 @@
 # Progress
 
+## Storage, report-explainer and defensive review · 14 December 2026
+
+Worked in the original local main checkout at 8e55ede. Prior uncommitted networking, dashboard and recording work remains in place. No commit, push, deployment, live inference or modifications to report-explainer. The running dashboard still uses its earlier build.
+
+- Added [optional PostgreSQL setup](docs/operations.md#postgresql-for-local-reports) with separate database and application roles, schema ownership limited to the application, and no published database port. Migration 6 adds opt-in anonymous review counts. Tenant reports support pagination, export, deletion and retention. Sandbox results and evidence stay separate from unverified reviews. Simplified provider settings and reset tab totals when switching workspace tokens.
+- Empty and duplicate tenant key maps now fail closed. Reproduced an incorrect readiness success and report error after restarting a disposable memory-only database without its tables. Readiness now checks the migrated tables. SQLite and PostgreSQL issue a sanitized 503 for missing review storage and recover when the table returns.
+- Verified the [report-explainer format](docs/trace-review.md#report-explainer) using the reviewed agent function from source revision 8a458df, synthetic widgets, a mock model and an in-memory store. Its three recorded names matched observed calls in order. An independent two-tool, two-call policy identified the third request twice. The quick check covers ASI02 names only. No live reports or accounts were accessed.
+- With `COGNIS_BROWSER_TEST=1`, Chrome, temporary SQLite and `COGNIS_TEST_POSTGRES_URL` pointing only to a disposable PostgreSQL 16 instance, `python -B -m pytest -p no:cacheprovider -q --tb=short` passed **187/187 in 31.15 s**. `node --test tests/trace-review.test.mjs` passed **14/14**. Ruff lint and format verification passed for 122 Python files. A standalone offline Chrome check verified folder import, JSON recording, mobile layout, export and policy comparison with zero external requests.
+- In a temporary Windows virtual environment, `python -m pip install .`, `python -m pip check`, `python -I -m scripts.verify_install` and the installed ReleaseGate comparison passed. The default 19-check fixtures scored 50.6 and 100. JSON, HTML and CSV exports passed reconciliation.
+- An isolated Docker Compose project used a random loopback dashboard port, temporary storage and the app role without superuser, role creation or database creation privileges. Checked read-only, non-root API execution, internal networking, redacted browser save and the 20-check sandbox. Saved review data and all three export formats were identical after recreating the API and restarting PostgreSQL with retained temporary storage. The test stack was shut down. No user volumes were removed.
+- Remaining limits include hosted CI, live provider verification, full restore rehearsal and cross-browser permissions. The requested additional provider is excluded under its [age requirement](https://openrouter.ai/terms). To reproduce after a backup and approval, follow the [PostgreSQL instructions](docs/operations.md#postgresql-for-local-reports). Prior SQLite data remains separate.
+
+## Folder and record consistency review · 14 December 2026
+
+Reproduced ignored `my-export.json`, doubled flags from duplicate files and missing refresh history in both the existing Docker UI and the prior standalone preview. The revised preview read the export, counted three copies as one run and retained the summary after reload. The [folder guide](docs/trace-review.md) documents the scope and limits.
+
+- Added bounded manifest summaries for projects without recordings, JSONL intake, deterministic ordering, duplicate suppression, per-file results, explicit selection of other JSON, reduced exports and tab-only totals. Browser-side review no longer waits for the catalog. Theme storage errors and unavailable inference telemetry do not block core views.
+- Dashboard history exposes plan size and stops joining incompatible scores. Live views read the job before its final event timeline. An initial all-services run hit the browser test's five-second wait during forced reconnects. The test now verifies polling recovery separately and checks the final event as well as counts.
+- Final verification in the original checkout passed 180/180 tests in 39.24 s with local headless Chrome, temporary SQLite and disposable PostgreSQL 16 on a random loopback port backed by tmpfs. The database container stopped and was removed. Command used `python -B -m pytest -p no:cacheprovider -q --tb=short` with browser and disposable database options enabled. `node --test tests/trace-review.test.mjs` passed 13/13. Ruff lint, formatting (120 files), Compose validation and diff whitespace checks passed.
+- No provider calls, live target testing, push or deployment. The running Docker service was inspected and left on the earlier build. Refresh after approval with `docker compose --profile api up -d --build --wait`. Standalone preview checks passed with synthetic files and no network access. Hosted CI, other browsers and native monitoring permissions remain unverified.
+
+## Folder check and extended sandbox · 14 December 2026
+
+Updated the original local main checkout at 8e55ede. Earlier uncommitted relay and trace changes remain. Open **Check my agent** for folder review, JSON review, optional live file observation and a separate synthetic test. See [the quick guide](docs/trace-review.md). No provider requests, code execution from folders, remote assessment targets or network changes.
+
+- The extended sandbox ran 20 conclusive checks across all ten mapped OWASP areas. Baseline scored 47.73 with eight failures. Improved scored 100 on the same plan. The new ASI10 exercise observes a revoked schedule over two ticks. Previous 19-check defaults are unchanged. These results concern the test fixture only.
+- `python -B -m pytest -p no:cacheprovider -q --tb=short` passed 179 tests in 27.46 seconds with COGNIS_BROWSER_TEST=1 and local Chrome. One disposable PostgreSQL test skipped without a configured test URL. `node --test tests/trace-review.test.mjs` passed 11 tests. Ruff lint and formatting passed for 120 files.
+- Chrome exercised real folder selection, skipped generated files, partial results, reduced report downloads, mobile layout, a simulated changing file handle, the live local worker, expanded category results and the improved retest. An offline single-file preview also passed mobile folder selection and download. Native watch permissions and live third-party agent telemetry remain unverified.
+- To refresh the existing Docker demo, run `docker compose --profile api up -d --build --wait` from the original checkout. No Docker rebuild, hosted CI, commit, push or deployment was performed for this update.
+
+## Recorded agent behavior · 14 December 2026
+
+Added [Trace Review](docs/trace-review.md) in the original local main checkout at 8e55ede. The earlier Docker relay work is still present. No changes to executable targets, tenant history, network settings or provider access. The browser and CLI share a deterministic evaluator for a portable event contract, chat function requests and single-trace OTLP JSON. The UI compares two recordings under one operator policy, highlights the relevant tool steps and exports an aliased report.
+
+- `node --test tests/trace-review.test.mjs` passed 9/9 with Node 24.22.3. The Python notebook example and CLI reproduced a prior approval mismatch at step 2 and six matches for the current run.
+- `python -B -m pytest -p no:cacheprovider -q --tb=short` with COGNIS_BROWSER_TEST=1, local Chrome and temporary SQLite passed 178 tests in 19.88 seconds. One disposable PostgreSQL integration test skipped because no test URL was configured. Ruff lint and format checks passed for changed Python files.
+- Chrome verified file selection, no requests during review, input invalidation, comparison, evidence navigation, reduced downloads and mobile navigation. A separate offline HTML preview also passed a mobile-width file comparison and download with network access disabled.
+- All fixtures were synthetic. No live vendor export, remote probe, hosted CI, Docker rebuild or deployment was performed for this change. Refresh the local image from the checkout with `docker compose --profile api up -d --build --wait` to view the new dashboard in Docker. Keep the named data volume.
+
+## Windows Docker loopback · 13 December 2026
+
+Original local `main` at `8e55ede`. Docker Desktop Engine 29.10.1, Compose 5.8.1. Reproduced `:0` and failed Windows HTTP despite healthy internal readiness. Moved loopback publishing to a digest-pinned HAProxy TCP relay with a read-only config and disabled bridge masquerading. The API remains solely on the internal workspace with no default route or published port. Inspected API and relay UIDs 100 and 99, read-only roots, all capabilities dropped, no-new-privileges and no Docker socket.
+
+- Ran `docker compose --profile api config --quiet` and started the previously built API with the relay. `docker compose port dashboard 8000` returned `127.0.0.1:8000`. Windows curl returned ready.
+- Ran `scripts.verify_install.verify` with a Windows HTTPX client against `http://127.0.0.1:8000` without credentials or environment proxies. Dashboard and five assets passed. Baseline `4d8a165e-6552-474c-b2dd-b5ae77f46e41` and improved `c3ef6841-bceb-416d-b899-3be59826a33b` completed 19 conclusive synthetic checks each, scoring 50.6 and 100 with zero live calls.
+- Ran `docker compose --profile api up -d --no-build --force-recreate --no-deps --wait cognis-api`. Verified changed container ID, preserved `cognis_cognis-data` mount, dashboard HTTP 200 and identical JSON, HTML and CSV bytes for both IDs. Kept both records and all volumes. HTTP verification only, no new browser or worker run.
+- Recheck with the [Docker quickstart](docs/operations.md#docker-quickstart-and-verification). Hosted CI remains pending. No application code changes or push.
+
 ## Final release review · 12 December 2026
 
 **Recommend v0.5.0 for the credential-free local portfolio demo.** See the [release decision and reviewed integration commands](RELEASE_READINESS.md#local-integration-after-approval). The user reported all 12 manual frontend checks passed. Automated verification separately passed **179 tests, zero failed, zero skipped, in 25.26 seconds**. This resolves the previous positive startup fixture failure. The complete suite ran once on Windows with headless Chrome, temporary SQLite and an isolated loopback PostgreSQL cluster. The cluster stopped cleanly. Screenshots and local history were preserved.

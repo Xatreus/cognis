@@ -27,6 +27,7 @@ import {
   table,
   trend
 } from "./ui.js";
+import {sandboxCoverage} from "./agent-view.js";
 const names = ["baseline", "improved", "resilience"];
 const selectTarget = (all = false) => select(all ? [
   ["", "All agents"], ...names
@@ -37,8 +38,8 @@ const openRun = j => btn(j.target, () => {
 }, "link");
 
 function runRows(items) {
-  return table(["Agent", "Version", "State", "Posture", "Started"], items.map(j => [openRun(j), j.version,
-    pill(j.state), j.summary?.score, j.created.slice(0, 19).replace("T", " ")
+  return table(["Agent", "Version", "State", "Checks", "Posture", "Created (UTC)"], items.map(j => [openRun(j), j.version,
+    pill(j.state), j.plan.length, j.summary?.score, j.created.slice(0, 19).replace("T", " ")
   ]))
 }
 export async function command(root) {
@@ -69,7 +70,7 @@ export async function command(root) {
     }));
   filters.classList.add("filters");
   root.append(filters);
-  const [m, registry] = await Promise.all([api("/metrics?" + params), api("/modelmesh")]);
+  const [m, registry] = await Promise.all([api("/metrics?" + params), api("/modelmesh").catch(() => null)]);
   if (!m.total && !params.size) {
     root.append(panel("Run the first assessment",
       el("p",
@@ -83,6 +84,9 @@ export async function command(root) {
   root.append(cards(metric("Latest posture", latest?.score, "accent"), metric("Latest coverage", pct(latest
       ?.coverage)),
     metric("Latest critical findings", latest?.critical, "critical"), metric("Assessments", m.total)));
+  if (latest) root.append(el("p", "Latest completed sandbox plan · " + latest.target + " · " +
+    latest.planned + (latest.planned === 1 ? " check" : " checks") +
+    ". Local folder reviews stay separate.", "muted"));
   if (latest?.coverage < 1) root.append(el("p",
     "Insufficient coverage. Some planned controls lack conclusive evidence.", "high"));
 
@@ -128,8 +132,9 @@ export async function command(root) {
       category
     }), "link"), n
   ]));
-  const eligible = registry.providers.filter(p => p.eligible && registry.preferences[p.provider]?.enabled === 1 && registry.preferences[p.provider]?.budget > 0);
-  root.append(grid(panel("Posture history", chart, legend), panel("Finding severity", bars, el("small",
+  const eligible = registry?.providers.filter(p => p.eligible && registry.preferences[p.provider]?.enabled === 1 && registry.preferences[p.provider]?.budget > 0);
+  root.append(grid(panel("Posture history", chart, legend,
+      el("small", "Up to 100 completed runs. Lines connect full coverage on the same agent and plan.")), panel("Finding severity", bars, el("small",
       "All matching runs. Select a severity to inspect evidence."))),
     recent, grid(panel("Check outcomes", table(["Outcome", "Observed"], ["pass", "fail", "skipped",
         "inconclusive", "error"
@@ -141,8 +146,8 @@ export async function command(root) {
         ["Mean duration", m.average_seconds == null ? "Unavailable" : m.average_seconds.toFixed(2) +
           " s"
         ],
-        ["Live providers", registry.live_calls ? registry.providers.filter(p => p.available).length + " last succeeded" : "Unmeasured"],
-        ["AI analysis", eligible.length ? eligible.length + " eligible providers" : "Unavailable"]
+        ["Live providers", !registry ? "Status unavailable" : registry.live_calls ? registry.providers.filter(p => p.available).length + " last succeeded" : "Unmeasured"],
+        ["AI analysis", eligible?.length ? eligible.length + " eligible providers" : "Unavailable"]
       ]))),
     grid(panel("Framework coverage", risks), panel("Finding categories", byCategory)),
     panel("Recent regressions", table(["Agent", "Category", "Severity"], m.regressions.map(r => [
@@ -154,7 +159,8 @@ export async function command(root) {
     ]))));
 }
 export async function agents(root) {
-  intro(root, "AI Agents", "Registered synthetic targets and policy versions.");
+  intro(root, "AI Agents", "Run a registered synthetic agent or check a recorded run of your own.",
+    btn("Review my agent", () => go("check"), "primary"));
   root.append(grid(...names.map(n => panel(n, el("p", "Workspace assistant · " + S.catalog.targets[n],
     "muted"), el("p", {
     baseline: "Demonstrates policy gaps in a synthetic workspace.",
@@ -183,14 +189,15 @@ export async function lab(root) {
     c => [c.id, c.category, c.component]))))
 }
 export async function newPlan(root) {
-  intro(root, "New Assessment", "Select a registered target and review the checks before approval.");
+  intro(root, "New Assessment", "Select a registered target and review the checks before approval.",
+    btn("Review my agent", () => go("check")));
   const target = selectTarget();
   const checks = el("fieldset");
   checks.append(el("legend", "Approved check catalog"));
   const inputs = S.catalog.checks.map(c => {
     const i = el("input");
     i.type = "checkbox";
-    i.checked = true;
+    i.checked = S.catalog.defaults.includes(c.id);
     i.value = c.id;
     checks.append(field(c.category, i));
     return i
@@ -271,8 +278,10 @@ export async function live(root, signal) {
   const display = el("div");
   root.append(row(field("Assessment", sel), more(sel)), display);
   async function paint() {
-    const [j, events] = await Promise.all([api("/assessments/" + id), api("/assessments/" + id +
-      "/events")]);
+    // Read events after the snapshot so a terminal state cannot freeze an older timeline.
+    const path = "/assessments/" + id;
+    const j = await api(path, undefined, {signal});
+    const events = await api(path + "/events", undefined, {signal});
     if (signal.aborted) return true;
     const controls = row();
     if (j.state === "awaiting_approval") controls.append(btn("Approve plan", async () => {
@@ -311,6 +320,19 @@ export async function live(root, signal) {
     if (j.summary) {
       const s = j.summary;
       const counts = s.counts;
+      if (j.plan.includes("mandate")) {
+        const coverage = sandboxCoverage(j);
+        if (j.target === "baseline" && end(j.state) && j.state.startsWith("completed")) {
+          coverage.append(row(btn("Retest improved agent", async () => {
+            const next = await start("improved", j.plan, id);
+            if (signal.aborted) return;
+            S.before = id;
+            S.after = next;
+            go("regression")
+          }, "primary"), btn("Download report", () => download(id, "html"))))
+        }
+        display.insertBefore(coverage, display.children[2])
+      }
       display.insertBefore(panel("Evidence coverage",
         cards(metric("Coverage", pct(s.coverage)), metric("Conclusive", s.conclusive),
           metric("Critical", s.critical, s.critical ? "critical" : ""),

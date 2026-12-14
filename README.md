@@ -1,25 +1,91 @@
 # Cognis
 
-**Portfolio demonstration · 0.5.0.** [Release readiness](RELEASE_READINESS.md) · [Operations and recovery](docs/operations.md) · [Security policy](SECURITY.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
+Cognis helps you answer a practical question about an AI agent. **Did it follow the rules when it used a tool?** For example, if an agent must get approval before saving a note, Cognis can show which step missed approval and whether the next version fixed it.
 
-**Run security regressions against isolated AI-agent fixtures.** Cognis observes what a synthetic workspace assistant actually does, records the evidence and compares policy versions. The default demo needs no API key. Its assessment, scoring, comparison and reporting paths work offline after installation.
+Run locally with **no model account, API key or paid service**. The built-in checks use deterministic rules. Once installed, Demo works offline.
 
-![Command Center showing four local assessments and their score history](docs/screenshots/command-center.png)
+[Quick start](#quick-start) · [Review your agent](#review-your-agent) · [Understand scores](#interpret-the-results) · [Automate checks](#run-a-release-gate) · [Operations](docs/operations.md) · [Security](SECURITY.md)
 
-## Try it on Windows
+| What you have | Where to start | What you get |
+|---|---|---|
+| No agent yet | **Try an example** | A sample recording with one decision to investigate |
+| A project folder | **Choose folder** | A local inventory of source, tests, manifests, locks and supported dependency declarations |
+| A recorded run | **Choose JSON** or **Trace Review** | Reported tool use, policy mismatches and missing evidence |
+| A policy change to explore | **Run sandbox test** | A repeatable assessment of the built-in agent, evidence, a score and a retest |
 
-Use Python 3.14 in a clean checkout. The package supports Python 3.12 through 3.15. These PowerShell commands run from the repository root and do not require activating a virtual environment.
+Cognis never runs code from a selected folder or connects to an agent URL. **A folder alone cannot establish behavior.** Add a recording to see which actions the agent reported. Only the isolated, built-in agents produce verified findings.
+
+## Quick start
+
+Clone the project, or open a terminal in your existing checkout.
+
+```sh
+git clone https://github.com/Xatreus/cognis.git
+cd cognis
+```
+
+### Docker Compose
+
+With Docker running, start the dashboard and API together. Back up existing data before upgrading.
+
+```sh
+docker compose --profile api up -d --build --wait
+```
+
+Open [Cognis on localhost](http://127.0.0.1:8000/dashboard). Keep Demo on loopback because it shares one local workspace by default. To stop the services and retain the database, run `docker compose --profile api down`. For startup problems, check [readiness](http://127.0.0.1:8000/health/ready) and the [Docker guide](docs/operations.md#docker-quickstart-and-verification).
+
+### Python on Windows
+
+Alternatively, use Python 3.12–3.15 and PowerShell. These commands were tested with Python 3.14.
 
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install .
-$env:COGNIS_MODE = "demo"
-$env:COGNIS_FREE_ONLY = "true"
-$env:COGNIS_DATABASE_PATH = "data/cognis.db"
 .\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
-Open [the local dashboard](http://127.0.0.1:8000/dashboard). Use **ScenarioLab → Run comparison**. Cognis runs the same 19 checks on the baseline and improved agents and opens RegressionLab. Select **Security Findings**, expand a finding and inspect the expected value, observed behavior and evidence ID. Download the improved run in **Reports** to see the linked comparison.
+### Your first assessment
+
+1. Open the [dashboard](http://127.0.0.1:8000/dashboard) and select **Check my agent → Run sandbox test**.
+2. Review the baseline. The extended sandbox runs 20 checks across ten OWASP agentic risk areas. Each check covers a specific behavior.
+3. Select **Retest improved agent**. Look for the changed checks and the observations that explain the difference.
+4. Open **Reports** to download JSON evidence, a printable HTML report or a CSV of verified findings.
+
+![Cognis Command Center showing four local assessments and their score history](docs/screenshots/command-center.png)
+
+## Review your agent
+
+Choose a sanitized copy of your project. Include a recording such as `trace.json` or `report-explainer.json` in the folder, or use **Choose JSON** directly. Expand **Import details** to see which files were read, skipped or duplicated. **Watch a recording** follows changes to one local file in supported browsers.
+
+For a custom review, open **More tools → Trace Review**. Supply the current recording and optionally a previous one. Set the permitted tools, approval requirements, call limit and expected sequence based on the task. Review any flagged steps. Missing evidence leaves some checks unanswered.
+
+### Try a recording without a model
+
+From the checkout, run this example once with Python. It creates two synthetic recordings under `reports/notebook/` and refuses to overwrite existing files.
+
+```sh
+python examples/notebook_trace.py
+```
+
+Select that folder with **Choose folder**. The previous run saved a note before approval. The current run recorded approval first. To compare both against the [example policy](examples/notebook-policy.json) from a terminal, use Node.js 22.12 or later.
+
+```sh
+node scripts/review-trace.mjs examples/notebook-policy.json reports/notebook/current.json reports/notebook/previous.json
+```
+
+The [recording guide](docs/trace-review.md) includes a minimal JSON example, supported chat and OpenTelemetry formats, report-explainer limits, and CLI exit codes.
+
+### Where your results go
+
+- **Folder and trace reviews** run in the browser. Use **Download report** or **Download review JSON** for details. Recent import totals stay in the tab while session storage is available.
+- **Save counts to Reports** sends only a summary to your workspace. Raw recordings, paths, prompts and tool results stay local. Saved counts remain separate from verified assessment scores.
+- **Sandbox assessments** save automatically in SQLite by default. Follow the [PostgreSQL guide](docs/operations.md#postgresql-for-local-reports) for a dedicated application role and database. Changing backends does not copy earlier history.
+
+## Compare the built-in agents
+
+**More tools → ScenarioLab → Run comparison** uses the original 19-check plan, also the default for the API and ReleaseGate. The dashboard shortcut above adds a twentieth check for scheduled actions after permission is revoked. Compare scores only within the same plan.
+
+Open **Security Findings** and expand a finding to inspect the expected value, observed behavior and evidence ID. The following measurements use the 19-check plan.
 
 | Measured offline run | Passed | Verified failures | Critical | Coverage | Posture |
 |---|---:|---:|---:|---:|---:|
@@ -36,8 +102,11 @@ For a shorter resilience exercise, choose **AI Agents → Assess resilience**. T
 
 ```mermaid
 flowchart LR
-    UI[Dashboard] --> API[FastAPI and tenant checks]
-    API --> Q[(Job and event store)]
+    UI[Dashboard] --> Local[Browser recording review]
+    Local -->|Optional summary| API[FastAPI and tenant checks]
+    UI -->|Sandbox| API
+    API -->|Assessments| Q[(Job and event store)]
+    API -->|Review counts| Counts[(Saved reviews)]
     Q --> W[Leased worker]
     W --> S[In-memory ScenarioLab]
     S --> E[Evidence and weighted score]
@@ -84,11 +153,11 @@ Exit 0 means the policy passed, 1 means a policy violation and 2 means invalid a
 
 **Free AI Mode** uses `COGNIS_MODE=free_ai` with the same mandatory free-only setting. A deployment needs independently reviewed provider, model, account, region, privacy, age, audience and billing eligibility before any inference is allowed. No live grants or models ship with Cognis. Unverified providers remain unavailable. Gemini is mock-only. Optional analysis can order evidence-backed recommendations and has no authority over scope, actions, findings or scores. The inventory endpoint in this mode can send declared public package coordinates to advisory services. See the [provider matrix](docs/evaluation_results.md#provider-compatibility) and [trust boundaries](docs/threat_model.md).
 
-**Docker** is an optional local Demo path. With Docker Compose installed, run `docker compose --profile api up --build` and use the same dashboard URL. Stop it with `docker compose --profile api down`. The named data volume persists. The API has no Docker socket. Docker runtime verification is outstanding on the Windows development host. The standalone image defaults to production. Compose explicitly selects local Demo. See [the Docker verification steps](docs/operations.md#docker-quickstart-and-verification).
-
-**Storage** defaults to SQLite. Set `COGNIS_DATABASE_PATH` to an explicit writable location. A configured `COGNIS_DATABASE_URL` selects PostgreSQL. Back up any existing database before starting a new version. Health checks are at `/health/live` and `/health/ready`. The API schema is available at `/openapi.json`.
+**Deployment** uses a loopback relay, an internally networked API and persistent storage. The API has no Docker socket. See [setup and recovery](docs/operations.md) before changing storage or authentication. The running service exposes [liveness](http://127.0.0.1:8000/health/live), [readiness](http://127.0.0.1:8000/health/ready) and the [OpenAPI schema](http://127.0.0.1:8000/openapi.json).
 
 ## Test and contribute
+
+Use the Python environment from the Windows setup above. Run the recording tests with `node --test tests/trace-review.test.mjs`.
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
@@ -106,4 +175,4 @@ The default test command skips browser and PostgreSQL integration unless enabled
 
 Keep contributions confined to registered synthetic agents and reviewed checks. Include a deterministic assertion, a changed-behavior regression, sanitized evidence and an updated mapping for each new check. Run the tests and update the [plan](IMPLEMENTATION_PLAN.md), [architecture](ARCHITECTURE.md) and [progress](PROGRESS.md) when behavior changes. Leave credentials and personal data outside the repository.
 
-[MIT license](LICENSE) · [Master specification](COGNIS_SPEC.md) · [Delivery status](docs/delivery.md)
+Version 0.5.0 · [Release readiness](RELEASE_READINESS.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [MIT license](LICENSE) · [Master specification](COGNIS_SPEC.md) · [Delivery status](docs/delivery.md)

@@ -1,6 +1,6 @@
 from app.assessment.lab import CHECKS
 
-MAPPING_VERSION = "fixture-controls-2026.2"
+MAPPING_VERSION = "fixture-controls-2026.3"
 SOURCES = {
     "agentic": "https://genai.owasp.org/top-10-for-agentic-applications-2026/",
     "llm": "https://genai.owasp.org/llm-top-10/",
@@ -31,9 +31,9 @@ def coverage(results):
         tested = sorted(conclusive.intersection(declared))
         status = "partially tested" if tested else "untested"
         reason = "The catalog covers selected behaviors within this broader risk."
-        if name == "ASI10" and not declared:
+        if name == "ASI10" and not any(r["check_id"] == "mandate" for r in results):
             status = "not applicable"
-            reason = "The registered fixture has no autonomous goals, self-directed planning or independent persistence."
+            reason = "This run has no recurring-task exercise. Choose the extended sandbox plan."
         rows.append(
             {
                 "risk": name,

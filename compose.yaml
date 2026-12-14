@@ -15,12 +15,29 @@ services:
     profiles: ["postgres"]
     networks: [workspace]
 
-  cognis-api:
-    build: .
-    # Safe local default. For public deployments, place behind a TLS reverse
-    # proxy and deliberately configure the bind address and network policy.
+  # Only this fixed TCP relay joins the publishing bridge.
+  dashboard:
+    image: haproxy:3.2-alpine@sha256:eafff59d618230cbbfac285637a1d4e8320b44f36d5fafde41926e86b2bb126e
+    user: haproxy
     ports:
       - "127.0.0.1:8000:8000"
+    depends_on:
+      cognis-api:
+        condition: service_healthy
+    configs:
+      - source: dashboard
+        target: /usr/local/etc/haproxy/haproxy.cfg
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 64
+    mem_limit: 128m
+    networks: [ingress, workspace]
+    restart: unless-stopped
+    profiles: ["api"]
+
+  cognis-api:
+    build: .
     environment:
       COGNIS_ENV: ${COGNIS_ENV:-development}
       COGNIS_MODE: demo
@@ -59,7 +76,15 @@ services:
     image: cognis-agent-worker:latest
     profiles: ["docker-workers"]
 
+configs:
+  dashboard:
+    file: ./haproxy.cfg
+
 networks:
+  ingress:
+    driver: bridge
+    driver_opts:
+      com.docker.network.bridge.enable_ip_masquerade: "false"
   workspace:
     internal: true
 

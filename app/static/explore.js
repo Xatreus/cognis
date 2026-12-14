@@ -358,6 +358,10 @@ export async function mesh(root) {
     const fault = select(["healthy", "timeout", "rate_limit", "outage", "invalid", "recovery", "all_down"]);
     const strategy = select(["priority", "latency", "reliability", "capability", "balanced", "manual"]);
     const provider = select(reg.providers.map(p => p.provider));
+    const manual = field("Manual provider", provider);
+    const showManual = () => { manual.hidden = strategy.value !== "manual" };
+    strategy.onchange = showManual;
+    showManual();
     const cons = el("input");
     cons.type = "checkbox";
     const output = el("div");
@@ -393,8 +397,7 @@ export async function mesh(root) {
     if (S.catalog.mode === "free_ai") actions.append(btn("Analyze verified evidence", () => run(
     "analyze")));
     root.append(panel("Controlled resilience simulation",
-      row(field("Assessment", sel), more(sel), field("Failure", fault), field("Strategy", strategy), field(
-        "Manual provider", provider), field("Consensus", cons)), actions), output);
+      row(field("Assessment", sel), more(sel), field("Failure", fault), field("Strategy", strategy), manual, field("Consensus", cons)), actions), output);
     async function saved() {
       const id = sel.value;
       output.replaceChildren();
@@ -407,8 +410,47 @@ export async function mesh(root) {
   root.append(field("Telemetry source", source), metrics, registry, benchmarkPanel());
   await refresh();
 }
+async function savedReviews(root, offset = 0) {
+  const data = await api("/reviews?limit=15&offset=" + offset);
+  if (offset && offset >= data.total) return savedReviews(root, Math.max(0, offset - 15));
+  const rows = data.items.map(entry => {
+    const {report, created, id} = entry;
+    const run = report.current;
+    const review = Object.entries(run.controls);
+    const flags = review.reduce((n, [, c]) => n + c.flagged, 0);
+    const summary = details("View counts",
+      report.inventory ? table(["Project item", "Count"], Object.entries(report.inventory)) : null,
+      run.calls ? table(["Control", "Observed", "Flags", "Unknown", "Prior flags"],
+        review.map(([key, result]) => [key, result.observed, result.flagged,
+          report.kind === "policy" ? result.unknown : "—", report.previous?.controls[key]?.flagged])) : null);
+    const remove = btn("Delete", async () => {
+      if (!confirm("Delete this saved summary? The original files will remain on your device.")) return;
+      await api("/reviews/" + id, undefined, {method: "DELETE"});
+      await savedReviews(root, offset)
+    });
+    const downloadCounts = btn("Download counts", () => {
+      const url = URL.createObjectURL(new Blob([JSON.stringify(entry, null, 2)], {type: "application/json"}));
+      const link = el("a");
+      link.href = url;
+      link.download = "cognis-summary-" + id + ".json";
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000)
+    });
+    return [created.slice(0, 19).replace("T", " "), report.kind + (report.incomplete ? " · partial" : ""),
+      run.runs, run.calls, run.calls ? flags : "—", summary, row(downloadCounts, remove)]
+  });
+  root.replaceChildren(panel("Saved reviews · " + data.backend,
+    el("small", "Unverified counts only. Original recordings stay on your device. These reviews do not affect sandbox scores."),
+    rows.length ? table(["Saved (UTC)", "Type", "Runs", "Calls", "Flags", "Details", "Actions"], rows) :
+      empty("Choose Save counts to Reports after checking your own files."),
+    data.total > 15 ? pager(offset, 15, data.total, n => savedReviews(root, n)) : null))
+}
+
 export async function reports(root) {
   intro(root, "Reports", "Download assessment evidence and print-ready reports.");
+  const summaries = el("div");
+  root.append(summaries);
+  await savedReviews(summaries).catch(() => summaries.append(empty("Could not load saved review counts.")));
   const offset = S.reportOffset || 0;
   const data = await api("/assessments?finished=true&limit=15&offset=" + offset);
   const rows = data.items.map(j => {
@@ -437,8 +479,8 @@ export async function reports(root) {
       go("reports")
     }),
     el("p", S.catalog.retention_days ?
-      "Finished assessments and their evidence expire after " + S.catalog.retention_days + " days." :
-      "Saved assessments and their evidence stay in this workspace until deleted.", "muted"));
+      "Finished assessments and saved reviews expire after " + S.catalog.retention_days + " days." :
+      "Saved assessments and review counts stay in this workspace until deleted.", "muted"));
 }
 export async function settings(root) {
   intro(root, "Settings", "Workspace authentication, appearance and inference eligibility.");
@@ -446,6 +488,9 @@ export async function settings(root) {
   input.type = "password";
   input.autocomplete = "off";
   root.append(panel("Workspace access", row(field("Bearer token", input), btn("Use token", () => {
+    if (S.token !== input.value) {
+      try { sessionStorage.removeItem("cognis.local-totals.v1") } catch { /* Storage disabled. */ }
+    }
     Object.assign(S, {
       token: input.value,
       job: null,
@@ -465,6 +510,7 @@ export async function settings(root) {
     .configured ? "Configured" : "Empty", p.connection_status, p.verification
   ]))));
   for (const [index, p] of d.providers.entries()) {
+    if (!p.eligible && !d.preferences[p.provider]?.enabled) continue;
     const current = d.preferences[p.provider] || {
       enabled: 0,
       priority: index + 1,

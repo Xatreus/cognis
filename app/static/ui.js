@@ -126,6 +126,42 @@ export async function download(id, fmt) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
+
+// Only fixed control identifiers and counts cross the boundary on an explicit save.
+export function saveSummary(report) {
+  if (location.protocol === "file:") return null;
+  function policyRun(run) {
+    return {runs: 1, calls: run.events.length, controls: Object.fromEntries(run.checks.map(c =>
+      [c.name, {observed: c.evaluated, flagged: c.mismatch.length, unknown: c.unknown.length}]))}
+  }
+  function payload() {
+    if (report.current) return {
+      kind: "policy", current: policyRun(report.current),
+      previous: report.previous ? policyRun(report.previous) : null
+    };
+    const info = report.inventory;
+    return {
+      kind: report.runs.length ? "recording" : "inventory",
+      incomplete: Boolean(report.unread || report.omitted || info?.dependencies.skipped),
+      inventory: info ? {source: info.source, tests: info.tests, manifests: info.manifests, locks: info.locks} : null,
+      current: {runs: report.runs.length, calls: report.calls, controls: Object.fromEntries(
+        report.checks.map(c => [c.id, {observed: c.observations, flagged: c.flagged.length}]))}
+    }
+  }
+  const message = el("span");
+  message.setAttribute("role", "status");
+  const button = btn("Save counts to Reports", async () => {
+    message.textContent = "Saving…";
+    try {
+      await api("/reviews", payload());
+      button.remove();
+      message.replaceChildren(btn("Saved · View Reports", () => go("reports"), "link"))
+    } catch (err) {
+      message.textContent = err.message
+    }
+  });
+  return row(button, message)
+}
 export async function history(selected = [], completed = false) {
   const limit = 50;
   const page = offset => api("/assessments?" + new URLSearchParams({limit, offset, completed}));
@@ -200,9 +236,16 @@ export function trend(points) {
     x: data.length === 1 ? 295 : 50 + 490 * i / (data.length - 1),
     y: 126 - 1.06 * p.score, p
   }));
-  g.append(svg("polyline", {points: coords.map(p => p.x + "," + p.y).join(" ")}));
+  // Adjacent scores from different plans cannot show a change in posture.
+  for (let i = 1; i < coords.length; i++) {
+    const a = coords[i - 1], b = coords[i];
+    if (a.p.target === b.p.target && a.p.coverage === 1 && b.p.coverage === 1 &&
+        a.p.scope && JSON.stringify(a.p.scope) === JSON.stringify(b.p.scope)) {
+      g.append(svg("polyline", {points: a.x + "," + a.y + " " + b.x + "," + b.y}))
+    }
+  }
   const info = el("small", "", "trend-reading");
-  const describe = p => p.target + " · " + p.score + " / 100 · " + p.at.slice(0, 19).replace("T", " ") + " UTC";
+  const describe = p => p.target + " · " + p.planned + " checks · " + p.score + " / 100 · " + p.at.slice(0, 19).replace("T", " ") + " UTC";
   info.textContent = describe(data.at(-1));
   for (const {x, y, p} of coords) {
     const c = svg("circle", {cx: x, cy: y, r: data.length > 40 ? 3 : 5});
@@ -212,11 +255,11 @@ export function trend(points) {
     c.append(tip);
     g.append(c);
   }
-  const accessible = details("Score history table", table(["Assessment", "Agent", "Score", "Coverage"],
+  const accessible = details("Score history table", table(["Assessment", "Agent", "Checks", "Score", "Coverage"],
     data.map(p => [btn(p.at.slice(0, 19).replace("T"," "), () => {
       S.job = p.id;
       go("live");
-    }, "link"), p.target, p.score, pct(p.coverage)])));
+    }, "link"), p.target, p.planned, p.score, pct(p.coverage)])));
   view.append(g, info, accessible);
   return view;
 }

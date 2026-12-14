@@ -28,7 +28,18 @@ async def verify(client):
     await get("/health/ready")
     require((await get("/api/v1/catalog")).json()["mode"] == "demo", "Demo mode required")
     require("dashboard.js" in (await get("/dashboard")).text, "Missing dashboard")
-    for asset in ["dashboard.js", "dashboard.css", "ui.js", "assessments.js", "explore.js"]:
+    for asset in [
+        "dashboard.js",
+        "dashboard.css",
+        "ui.js",
+        "assessments.js",
+        "explore.js",
+        "agent-check.js",
+        "agent-view.js",
+        "trace-input.js",
+        "trace-review.js",
+        "trace-view.js",
+    ]:
         require((await get("/static/" + asset)).content, "Missing asset " + asset)
     parent = None
     measurements = {}

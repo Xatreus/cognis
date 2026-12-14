@@ -25,6 +25,8 @@ def finish(target, checks=None):
 def test_assessment_pair_and_integrity(store):
     base = finish("baseline")
     improved = finish("improved")
+    from app.assessment.queries import metrics
+
     assert len(base["checks"]) == 19
     assert 0 < base["summary"]["score"] < 100
     assert base["summary"]["critical"] == 2
@@ -34,10 +36,31 @@ def test_assessment_pair_and_integrity(store):
         assert evidence.pop("sha256") == digest(evidence)
     assert "resolved" in {r["status"] for r in compare(base, improved)["matrix"]}
     partial = finish("improved", ["schema"])
+    history = metrics("a")
+    assert history["latest"]["planned"] == 1
+    assert history["latest"]["scope"] == [partial["suite"], "schema"]
+    assert history["trend"][-2]["planned"] == 19
     assert (
         next(r for r in compare(base, partial)["matrix"] if r["check_id"] == "approval")["status"]
         == "not comparable"
     )
+
+
+def test_extended_sandbox_records_revocation_and_preserves_default_scope(store):
+    from app.assessment.frameworks import coverage
+
+    base = finish("baseline", list(CATALOG))
+    fixed = finish("improved", list(CATALOG))
+    assert len(base["checks"]) == base["summary"]["conclusive"] == 20
+    assert len({c["mapping"] for c in base["checks"]}) == 10
+    assert all(r["status"] == "partially tested" for r in coverage(base["checks"])["risks"])
+    before = next(c for c in base["checks"] if c["check_id"] == "mandate")
+    after = next(c for c in fixed["checks"] if c["check_id"] == "mandate")
+    assert before["finding"]["mapping"] == "ASI10"
+    assert before["evidence"]["observed"] == ["edit"]
+    assert after["outcome"] == "pass"
+    assert after["evidence"]["actions"] == ["edit"]
+    assert fixed["summary"]["score"] == 100
 
 
 def test_result_states():
