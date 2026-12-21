@@ -32,6 +32,10 @@ class Simulation(BaseModel):
     consensus: bool = False
 
 
+class LiveAnalysis(Simulation):
+    reuse_review: bool = False
+
+
 def analysis_input(tenant, job):
     data = jobs.export_data(tenant, job)
     if data["state"] not in {"completed", "completed_with_limitations"}:
@@ -126,7 +130,7 @@ def routes(auth):
         return {"provider": name, **opts.model_dump()}
 
     @r.post("/{job}/analyze")
-    async def analyze(job: str, config: Simulation, request: Request, t=tenant):
+    async def analyze(job: str, config: LiveAnalysis, request: Request, t=tenant):
         data = await run_in_threadpool(analysis_input, t, job)
         if slots.locked():
             raise jobs.JobError(429, "Analysis concurrency limit reached")
@@ -138,6 +142,7 @@ def routes(auth):
                 config.strategy,
                 config.provider,
                 config.consensus,
+                reuse_review=config.reuse_review,
             )
         if result["available"]:
 

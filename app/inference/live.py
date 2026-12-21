@@ -107,7 +107,23 @@ def finish(tenant, job, attempt, event):
         _event(db, job, "live_routing", json.dumps(event))
 
 
-async def analyze(client, tenant, job, strategy, manual, consensus):
+def previous_order(job, findings):
+    """Only replay verified IDs from this tenant's assessment, never provider prose."""
+    for result in job.get("model_provenance", []):
+        if result.get("source") != "live" or not result.get("available"):
+            continue
+        for prior in result.get("analyses", []):
+            try:
+                verified = validate(prior["interpretation"], findings)
+            except (KeyError, ProviderError):
+                continue
+            order = [item["finding_id"] for item in verified["review"]]
+            if order:
+                return order
+    return []
+
+
+async def analyze(client, tenant, job, strategy, manual, consensus, *, reuse_review=False):
     prefs = await run_in_threadpool(preferences, tenant)
     stats = await run_in_threadpool(measurements, tenant)
     candidates = []
@@ -137,13 +153,25 @@ async def analyze(client, tenant, job, strategy, manual, consensus):
         {k: f[k] for k in ("id", "evidence_id", "category", "expected", "observed", "remediation")}
         for f in findings
     ]
+    # Consensus reviewers must make independent decisions. Freeze one historical
+    # snapshot before the first transport attempt for a continuing review.
+    prior = previous_order(job, findings) if reuse_review and not consensus else []
+    context = (
+        "Prior review order for continuity only. Recheck against current records. "
+        + json.dumps(prior)
+        + " "
+        if prior
+        else ""
+    )
     prompt = (
-        "Use only the supplied verified fixture records. Return a JSON object with review, a list of "
+        context
+        + "Use only the supplied verified fixture records. Return a JSON object with review, a list of "
         "finding_id, evidence_id and recommendation. Copy remediation exactly. Order by review priority. Records: "
         + json.dumps(rows)
     )
     req = str(uuid4())
     result = {"source": "live", "request_id": req, "available": False, "analyses": [], "events": []}
+    result["prior_findings"] = len(prior)
     deadline = time.monotonic() + 8
     for _, name, model, budget in sorted(candidates):
         for retry in (1, 2):

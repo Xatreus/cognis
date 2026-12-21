@@ -176,3 +176,7 @@ The default test command skips browser and PostgreSQL integration unless enabled
 Keep contributions confined to registered synthetic agents and reviewed checks. Include a deterministic assertion, a changed-behavior regression, sanitized evidence and an updated mapping for each new check. Run the tests and update the [plan](IMPLEMENTATION_PLAN.md), [architecture](ARCHITECTURE.md) and [progress](PROGRESS.md) when behavior changes. Leave credentials and personal data outside the repository.
 
 Version 0.5.0 · [Release readiness](RELEASE_READINESS.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [MIT license](LICENSE) · [Master specification](COGNIS_SPEC.md) · [Delivery status](docs/delivery.md)
+
+## Continue a live review
+
+Enable **Reuse previous live review order** or send `"reuse_review": true` to `POST /api/v1/modelmesh/{job}/analyze`. Cognis rechecks prior references against the current verified findings for the same tenant and assessment. Eligible models receive only the previous finding IDs in priority order alongside the current records. Every retry receives the same input. No additional conversation store is created. Leave the option off for a fresh review. Simulations and independent consensus runs always ignore earlier interpretations. Existing eligibility, budgets and deterministic scores remain unchanged.
