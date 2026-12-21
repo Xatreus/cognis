@@ -364,6 +364,12 @@ export async function mesh(root) {
     showManual();
     const cons = el("input");
     cons.type = "checkbox";
+    const reuse = el("input");
+    reuse.type = "checkbox";
+    cons.onchange = () => {
+      if (cons.checked) reuse.checked = false;
+      reuse.disabled = cons.checked;
+    };
     const output = el("div");
     const options = () => ({
       strategy: strategy.value,
@@ -377,6 +383,7 @@ export async function mesh(root) {
       const message = d.available ? "Analysis available" : d.reason ||
         "Analysis unavailable. Deterministic findings remain available.";
       output.replaceChildren(panel(label + " routing timeline", el("p", message),
+          d.prior_findings ? el("p", "Prioritized using " + d.prior_findings + " verified findings from the previous review.") : null,
           table(["Provider", "Model", "Attempt", "Result", "Circuit", "Latency", "Fallback"],
             events.map(e => [e.provider, e.model, e.attempt, pill(e.status, e.status === "ok" ? "pass" :
               "high"), e.circuit, e.latency_ms + " ms", e.fallback_reason || "—"])),
@@ -387,6 +394,7 @@ export async function mesh(root) {
     async function run(kind) {
       const opts = options();
       if (kind === "simulate") opts.fault = fault.value;
+      else opts.reuse_review = reuse.checked;
       const job = sel.value;
       const data = await api("/modelmesh/" + job + "/" + kind, opts);
       if (sel.value === job) render(data);
@@ -394,7 +402,7 @@ export async function mesh(root) {
       await refresh();
     }
     const actions = row(btn("Run simulation", () => run("simulate"), "primary"));
-    if (S.catalog.mode === "free_ai") actions.append(btn("Analyze verified evidence", () => run(
+    if (S.catalog.mode === "free_ai") actions.append(field("Reuse previous live review order", reuse), btn("Analyze verified evidence", () => run(
     "analyze")));
     root.append(panel("Controlled resilience simulation",
       row(field("Assessment", sel), more(sel), field("Failure", fault), field("Strategy", strategy), manual, field("Consensus", cons)), actions), output);
